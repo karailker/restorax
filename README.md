@@ -253,7 +253,7 @@ Tears of Steel speech processed through VoiceFixer's neural speech model.
 | `classic_film` | Deinterlace → SR → colorize → face → interpolate | Pre-1970 film |
 | `classic_film_audio` | Same + Demucs + VoiceFixer audio | Film with degraded sound |
 | `anime_upscale` | 4× SR + 2× frame interpolation | Anime, animation |
-| `vhs_restoration` | Deinterlace → SR → stabilize → face → scratch removal | VHS, camcorder |
+| `vhs_restoration` | Deinterlace → scratch removal → SR → stabilize → face | VHS, camcorder |
 | `newsreel` | Scratch removal → SR → colorize | 1920s–1960s newsreel |
 
 ---
