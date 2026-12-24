@@ -474,7 +474,7 @@ function Builder() {
               deleteKeyCode={["Backspace", "Delete"]}
               zoomOnDoubleClick={false}
               fitView
-              colorMode="dark"
+              forceColorMode="dark"
             >
               <Background />
               <Controls />
