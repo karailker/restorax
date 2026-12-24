@@ -58,6 +58,7 @@ class ParallelNode(Node):
         return [Port("branch_outputs", list), Port("meta", object)]
 
     async def execute(self, ctx: ExecutionContext, inputs: dict[str, Any]) -> NodeResult:
+        from restorax.core.pipeline import process_rgb
         from restorax.core.restorer import RestorerParams
 
         chunks: list[list[np.ndarray]] = inputs["chunks"]
@@ -72,16 +73,11 @@ class ParallelNode(Node):
             for step_idx, (restorer_name, params_dict) in enumerate(branch.restorer_steps):
                 restorer = ctx.registry.get(restorer_name, ctx.device)
                 params = RestorerParams(**params_dict)
-                caps = restorer.capabilities
                 out_chunks: list[list[np.ndarray]] = []
 
                 n_chunks = max(len(branch_chunks), 1)
                 for chunk_i, chunk in enumerate(branch_chunks):
-                    if caps.requires_temporal:
-                        processed = restorer.process_sequence(chunk, params)
-                    else:
-                        processed = [restorer.process_frame(f, params) for f in chunk]
-                    out_chunks.append(processed)
+                    out_chunks.append(process_rgb(restorer, chunk, params))
 
                     overall = (step_idx + (chunk_i + 1) / n_chunks) / total_steps
                     ctx.progress_emitter.emit(self.id, overall, branch_index=branch_idx)

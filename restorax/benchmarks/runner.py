@@ -29,6 +29,7 @@ import torch
 
 from restorax.benchmarks.datasets import BaselineResult, BenchmarkDataset, FramePair
 from restorax.benchmarks.vram_monitor import VRAMMonitor
+from restorax.core.pipeline import process_rgb
 from restorax.core.restorer import BaseRestorer, RestorerParams
 
 
@@ -135,7 +136,7 @@ class BenchmarkRunner:
 
                 # For scale-changing restorers (SR), the reference must be the
                 # degraded input upscaled to match the output size for fair comparison
-                output = restorer.process_frame(pair.degraded, params)
+                output = process_rgb(restorer, [pair.degraded], params)[0]
 
                 frame_times.append(time.perf_counter() - t0)
 
