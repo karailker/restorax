@@ -11,6 +11,8 @@ import numpy as np
 from restorax.core.restorer import BaseRestorer, RestorerParams
 
 if TYPE_CHECKING:
+    import torch
+
     from restorax.video.reader import VideoReader
     from restorax.video.writer import VideoWriter
 
@@ -151,8 +153,10 @@ class PipelineRunner:
         return frames[: max(min(keep, len(frames)), 0)]
 
 
-def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
-    """Load a Pipeline from a YAML preset file."""
+def load_pipeline_from_yaml(
+    path: str | Path, registry: object, device: torch.device | None = None
+) -> Pipeline:
+    """Load a Pipeline from a YAML preset file, on ``device`` or ``settings.device``."""
     import yaml
 
     from restorax.core.registry import ModelRegistry, load_together
@@ -166,7 +170,7 @@ def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
 
     from restorax.config import settings
 
-    device = torch.device(settings.device)
+    device = device or torch.device(settings.device)
     stages: list[Stage] = []
     # disabled stages are inert — don't resolve a possibly-unregistered restorer
     enabled = [s for s in config.get("stages", []) if s.get("enabled", True)]
