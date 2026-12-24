@@ -95,7 +95,7 @@ def run(
 
         from restorax.core.pipeline import compute_output_fps
 
-        pipeline_obj = load_pipeline_from_yaml(preset_path, registry)
+        pipeline_obj = load_pipeline_from_yaml(preset_path, registry, torch_device)
 
         import math
 

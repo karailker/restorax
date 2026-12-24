@@ -8,8 +8,8 @@ def test_catalog_has_entries():
 def test_catalog_by_name_lookup():
     entry = CATALOG_BY_NAME["real_esrgan"]
     assert entry.hf_repo == "xinntao/Real-ESRGAN"
-    assert entry.weight_files == ["RealESRGANx4plus.pth"]
-    assert entry.size_mb == 67
+    assert entry.weight_files == ["RealESRGAN_x4plus.pth"]
+    assert entry.size_mb == 64
     assert entry.group == "sr"
 
 
