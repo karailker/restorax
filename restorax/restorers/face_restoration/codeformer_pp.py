@@ -153,10 +153,11 @@ class CodeFormerPlusPlusRestorer(BaseRestorer):
             )
             restored_faces.append(cv2.cvtColor(restored_rgb, cv2.COLOR_RGB2BGR))
 
-        helper.add_restored_face(restored_faces)  # type: ignore[union-attr,attr-defined]
-        helper.paste_faces_to_input_image()  # type: ignore[union-attr,attr-defined]
-        result = helper.output  # type: ignore[union-attr,attr-defined]
-        return result if result is not None else frame
+        for face in restored_faces:
+            helper.add_restored_face(face)  # type: ignore[union-attr,attr-defined]
+        helper.get_inverse_affine(None)  # type: ignore[union-attr,attr-defined]
+        result: np.ndarray = helper.paste_faces_to_input_image()  # type: ignore[union-attr,attr-defined]
+        return result
 
     @staticmethod
     def _build_model(device: torch.device) -> tuple[object, object]:
@@ -186,7 +187,8 @@ class CodeFormerPlusPlusRestorer(BaseRestorer):
 
             net = CodeFormerPP().to(device)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            load_state(net, ckpt.get("params_ema", ckpt), name="CodeFormer++")
+            state = ckpt.get("params_ema", ckpt.get("params", ckpt))
+            load_state(net, state, name="CodeFormer++")
             net.eval()
 
             face_helper = FaceRestoreHelper(

@@ -143,8 +143,9 @@ class ScratchRemovalRestorer(BaseRestorer):
         grays = [cv2.cvtColor(f, cv2.COLOR_RGB2GRAY).astype(np.float32) for f in frames]
 
         for i in range(n):
-            prev_g = grays[i - 1] if i > 0 else grays[i]
-            next_g = grays[i + 1] if i < n - 1 else grays[i]
+            # at either end, mirror the only neighbour
+            prev_g = grays[i - 1 if i > 0 else min(1, n - 1)]
+            next_g = grays[i + 1 if i < n - 1 else max(n - 2, 0)]
             curr_g = grays[i]
 
             # A scratch is bright AND inconsistent with both neighbours
@@ -198,7 +199,7 @@ class ScratchRemovalRestorer(BaseRestorer):
         try:
             from restorax.config import settings
 
-            weight_dir = Path(settings.model_dir) / "propainter"
+            weight_dir = Path(settings.model_dir) / "scratch_removal"
             if any(not (weight_dir / f).exists() for f in _WEIGHT_FILES):
                 weight_dir.mkdir(parents=True, exist_ok=True)
                 _download_propainter_weights(weight_dir)
