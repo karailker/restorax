@@ -159,3 +159,25 @@ def test_rife_middle_frame_beats_linear_blend():
     assert len(out) == 3
     gain = _psnr(out[1], truth) - _psnr(blend, truth)
     assert gain > 5, f"RIFE only gained {gain:.2f} dB over a linear blend"
+
+
+@pytest.mark.requires_weights("basicvsr_pp")
+def test_basicvsr_pp_beats_bicubic():
+    """BasicVSR++ with the official REDS4 weights must clearly beat bicubic."""
+    cv2 = pytest.importorskip("cv2")
+    pil = pytest.importorskip("PIL.Image")
+
+    from restorax.core.restorer import RestorerParams
+    from restorax.restorers.super_resolution.basicvsr_pp import BasicVSRPlusPlusRestorer
+
+    truth = _pan_crops([0, 2, 4, 6, 8])
+    low = [np.asarray(pil.fromarray(f).resize((64, 64), pil.BICUBIC)) for f in truth]
+
+    restorer = BasicVSRPlusPlusRestorer()
+    restorer.load(torch.device("cpu"))
+    out = restorer.process_sequence(low, RestorerParams(half_precision=False))
+    restorer.unload()
+
+    bicubic = [cv2.resize(f, (256, 256), interpolation=cv2.INTER_CUBIC) for f in low]
+    gain = np.mean([_psnr(o, t) - _psnr(b, t) for o, b, t in zip(out, bicubic, truth, strict=True)])
+    assert gain > 1.5, f"BasicVSR++ only gained {gain:.2f} dB over bicubic"

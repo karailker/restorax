@@ -27,15 +27,16 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import download_file
 
 logger = logging.getLogger(__name__)
 
-# Official Real-ESRGAN weights — hosted on HuggingFace Hub
-_HF_REPO = "xinntao/Real-ESRGAN"
+# Official Real-ESRGAN weights (GitHub release asset)
 _WEIGHT_FILE = "RealESRGAN_x4plus.pth"
-
-# Expected SHA-256 prefix (first 16 hex chars) for integrity check
-_WEIGHT_SHA256_PREFIX = "4fa0d38905f75ac"
+_WEIGHT_URL = (
+    "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+)
+_WEIGHT_SHA256 = "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1"
 
 
 class RealESRGANx4Restorer(BaseRestorer):
@@ -79,8 +80,7 @@ class RealESRGANx4Restorer(BaseRestorer):
         weight_path = self._try_resolve_weight_path()
         if weight_path is None:
             raise RestorerLoadError(
-                "Real-ESRGAN weights could not be resolved. "
-                "Ensure huggingface_hub is installed and network is available."
+                f"Real-ESRGAN weights could not be downloaded from {_WEIGHT_URL}"
             )
 
         logger.info("Loading Real-ESRGAN x4plus from %s on %s", weight_path, device)
@@ -191,19 +191,4 @@ class RealESRGANx4Restorer(BaseRestorer):
 
     @staticmethod
     def _download_weights(model_dir: Path) -> Path:
-        try:
-            from huggingface_hub import hf_hub_download
-        except ImportError as exc:
-            raise RestorerLoadError(
-                "huggingface_hub is required to download model weights. "
-                "Install it with: pip install huggingface-hub"
-            ) from exc
-
-        logger.info("Downloading Real-ESRGAN weights from HuggingFace Hub…")
-        model_dir.mkdir(parents=True, exist_ok=True)
-        path = hf_hub_download(
-            repo_id=_HF_REPO,
-            filename=_WEIGHT_FILE,
-            local_dir=str(model_dir),
-        )
-        return Path(path)
+        return download_file(_WEIGHT_URL, model_dir / _WEIGHT_FILE, sha256=_WEIGHT_SHA256)

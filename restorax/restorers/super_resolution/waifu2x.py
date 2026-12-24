@@ -69,11 +69,13 @@ def _download_and_extract_weights(weight_dir: Path, json_path: Path) -> None:
     logger.info("Downloading waifu2x weights archive from yu45020/Waifu2x…")
     tmp_path: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=".7z", delete=False) as tmp:
-            tmp_path = Path(tmp.name)
-            with urllib.request.urlopen(_WEIGHT_ARCHIVE_URL, timeout=30) as response:  # noqa: S310
-                shutil.copyfileobj(response, tmp)
-        with py7zr.SevenZipFile(tmp_path, mode="r") as archive:
+        source = weight_dir / "anime.7z"  # placed by `restorax download-models`
+        if not source.exists():
+            with tempfile.NamedTemporaryFile(suffix=".7z", delete=False) as tmp:
+                tmp_path = source = Path(tmp.name)
+                with urllib.request.urlopen(_WEIGHT_ARCHIVE_URL, timeout=30) as response:  # noqa: S310
+                    shutil.copyfileobj(response, tmp)
+        with py7zr.SevenZipFile(source, mode="r") as archive:
             archive.extract(path=str(weight_dir), targets=[_WEIGHT_ARCHIVE_MEMBER])
         (weight_dir / _WEIGHT_ARCHIVE_MEMBER).rename(json_path)
     except (urllib.error.URLError, OSError, py7zr.exceptions.Bad7zFile) as exc:

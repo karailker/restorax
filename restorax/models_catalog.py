@@ -42,13 +42,30 @@ class ModelEntry:
 
 
 CATALOG: list[ModelEntry] = [
-    ModelEntry("real_esrgan", "sr", "xinntao/Real-ESRGAN", ["RealESRGANx4plus.pth"], 67),
+    ModelEntry(
+        "real_esrgan",
+        "sr",
+        "xinntao/Real-ESRGAN",
+        ["RealESRGAN_x4plus.pth"],
+        64,
+        urls={
+            "RealESRGAN_x4plus.pth": (
+                "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth"
+            ),
+        },
+    ),
     ModelEntry(
         "basicvsr_pp",
         "sr",
-        "maybleMyers/interpolate",
+        "openmmlab/mmediting",
         ["BasicVSR_PlusPlus_REDS4.pth"],
-        20,
+        28,
+        urls={
+            "BasicVSR_PlusPlus_REDS4.pth": (
+                "https://download.openmmlab.com/mmediting/restorers/basicvsr_plusplus/"
+                "basicvsr_plusplus_c64n7_8x1_600k_reds4_20210217-db622b2f.pth"
+            )
+        },
     ),
     ModelEntry(
         "vrt",
@@ -63,11 +80,50 @@ CATALOG: list[ModelEntry] = [
             )
         },
     ),
-    ModelEntry("waifu2x", "sr", "deepghs/waifu2x", ["waifu2x_x2.pth"], 5),
-    ModelEntry("mamba_ir", "sr", "csguoh/MambaIR", ["MambaIR_SR_x4.pth"], 80),
-    ModelEntry("evtexture", "sr", "DachunKai/EvTexture", ["evtexture_x4.pth"], 80),
+    ModelEntry(
+        "waifu2x",
+        "sr",
+        "yu45020/Waifu2x",
+        ["anime.7z"],
+        7,
+        urls={
+            "anime.7z": (
+                "https://raw.githubusercontent.com/yu45020/Waifu2x/master/model_check_points/Upconv_7/anime.7z"
+            ),
+        },
+    ),
+    ModelEntry(
+        "mamba_ir",
+        "sr",
+        "cguoh/MambaIR",
+        ["MambaIRv1_ckpt/MambaIR_classicSRx4.pth"],
+        80,
+    ),
+    ModelEntry(
+        "evtexture",
+        "sr",
+        "DachunKai/EvTexture",
+        ["evtexture_x4.pth"],
+        80,
+        urls={
+            "evtexture_x4.pth": (
+                "https://github.com/DachunKai/EvTexture/releases/download/v0.0/EvTexture_REDS_BIx4.pth"
+            ),
+        },
+    ),
     ModelEntry("flashvsr", "sr", "restorax/flashvsr-weights", ["flashvsr_x4.pth"], 15),
-    ModelEntry("codeformer", "face", "sczhou/CodeFormer", ["codeformer.pth"], 375),
+    ModelEntry(
+        "codeformer",
+        "face",
+        "sczhou/CodeFormer",
+        ["codeformer.pth"],
+        360,
+        urls={
+            "codeformer.pth": (
+                "https://github.com/sczhou/CodeFormer/releases/download/v0.1.0/codeformer.pth"
+            ),
+        },
+    ),
     ModelEntry(
         "codeformer_pp",
         "face",
@@ -80,16 +136,53 @@ CATALOG: list[ModelEntry] = [
             )
         },
     ),
-    ModelEntry("gfpgan", "face", "TencentARC/GFPGANv1.4", ["GFPGANv1.4.pth"], 330),
+    ModelEntry(
+        "gfpgan",
+        "face",
+        "TencentARC/GFPGAN",
+        ["GFPGANv1.4.pth"],
+        333,
+        urls={
+            "GFPGANv1.4.pth": (
+                "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.4/GFPGANv1.4.pth"
+            ),
+        },
+    ),
     ModelEntry(
         "dicface", "face", "fudan-generative-ai/DicFace_model", ["CodeFormer/bfr_100k.pth"], 887
     ),
     ModelEntry("ddcolor", "sr", "piddnad/ddcolor_modelscope", ["pytorch_model.bin"], 870),
-    ModelEntry("hdrtvdm", "extras", "AndreGuo/HDRTVDM", ["HDRTVNet.pth"], 50),
+    ModelEntry(
+        "hdrtvdm",
+        "extras",
+        "AndreGuo/HDRTVDM",
+        ["params.pth"],
+        2,
+        urls={
+            "params.pth": (
+                "https://raw.githubusercontent.com/AndreGuo/HDRTVDM/main/method/params.pth"
+            ),
+        },
+    ),
     ModelEntry("gavs", "extras", "Annbless/GAVS", ["gavs.pth"], 120),
     ModelEntry("deinterlace", "extras", "tonycaisy/deinterlace-net", ["deinterlace.pth"], 30),
     ModelEntry(
-        "scratch_removal", "extras", "sczhou/ProPainter", ["ProPainter.pth", "raft-things.pth"], 400
+        "scratch_removal",
+        "extras",
+        "sczhou/ProPainter",
+        ["raft-things.pth", "recurrent_flow_completion.pth", "ProPainter.pth"],
+        200,
+        urls={
+            "raft-things.pth": (
+                "https://github.com/sczhou/ProPainter/releases/download/v0.1.0/raft-things.pth"
+            ),
+            "recurrent_flow_completion.pth": (
+                "https://github.com/sczhou/ProPainter/releases/download/v0.1.0/recurrent_flow_completion.pth"
+            ),
+            "ProPainter.pth": (
+                "https://github.com/sczhou/ProPainter/releases/download/v0.1.0/ProPainter.pth"
+            ),
+        },
     ),
     ModelEntry(
         "rife",
@@ -132,8 +225,8 @@ _STATUS: dict[str, tuple[Status, str]] = {
     "rnnoise": ("fallback", "Classical noise gate; the RNNoise network is not bundled."),
     "basicvsr_pp": (
         "ready",
-        "Architecture vendored in BasicSR, official REDS weights wired from maybleMyers/interpolate "
-        "(BasicVSR_PlusPlus_REDS4.pth, 20 MB).",
+        "BasicSR architecture with the official OpenMMLab REDS4 checkpoint (28 MB). "
+        "Covered by the real-inference test.",
     ),
     "ddcolor": (
         "ready",

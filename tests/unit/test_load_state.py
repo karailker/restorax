@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from restorax.core.exceptions import RestorerLoadError
-from restorax.utils.weights import load_state
+from restorax.utils.weights import load_legacy_checkpoint, load_state
 
 
 def _model() -> torch.nn.Module:
@@ -46,3 +46,27 @@ def test_returns_unexpected_keys_and_honours_ignore_missing() -> None:
     unexpected = load_state(_model(), state, name="demo", ignore_missing=("0.bias",))
 
     assert unexpected == ["extra.weight"]
+
+
+def test_legacy_checkpoint_loads_tensors(tmp_path) -> None:
+    path = tmp_path / "legacy.pth"
+    torch.save({"state_dict": _model().state_dict()}, path, _use_new_zipfile_serialization=False)
+
+    loaded = load_legacy_checkpoint(path)
+
+    assert list(loaded["state_dict"]) == ["0.weight", "0.bias"]
+
+
+class _Payload:
+    def __reduce__(self):
+        return (print, ("payload executed",))
+
+
+def test_legacy_checkpoint_refuses_to_run_code(tmp_path, capsys) -> None:
+    path = tmp_path / "evil.pth"
+    torch.save({"x": _Payload()}, path, _use_new_zipfile_serialization=False)
+
+    with pytest.raises(RestorerLoadError, match="checkpoint references .*print"):
+        load_legacy_checkpoint(path)
+
+    assert "payload executed" not in capsys.readouterr().out
