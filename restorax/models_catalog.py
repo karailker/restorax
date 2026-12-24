@@ -236,15 +236,13 @@ _STATUS: dict[str, tuple[Status, str]] = {
     ),
     "hdrtvdm": (
         "ready",
-        "Arch (TriSegNet) vendored from AndreGuo/HDRTVDM (MPL 2.0) and official "
-        "params.pth weights wired from GitHub raw. Verified to load and convert SDR "
-        "frames to HDR preview.",
+        "Arch (TriSegNet) vendored from AndreGuo/HDRTVDM (MPL 2.0) with the official "
+        "params.pth. Covered by the real-inference test (output keeps the scene).",
     ),
     "dicface": (
         "ready",
-        "Arch handled by the vendored TemporalCodeFormerDirDistMultiScale and official "
-        "fudan-generative-ai/DicFace_model (CodeFormer/bfr_100k.pth, 887 MB) weights wired. "
-        "Adapter and weight loading verified.",
+        "Vendored arch with the official DicFace_model checkpoint (887 MB). Restores the "
+        "largest face of each frame from a 5-frame clip. Covered by the real-inference test.",
     ),
     "deinterlace": (
         "needs_work",
@@ -274,8 +272,8 @@ _STATUS: dict[str, tuple[Status, str]] = {
     ),
     "codeformer_pp": (
         "ready",
-        "CodeFormer++ alias wired to the vendored RestoreFormer architecture and official "
-        "RestoreFormer.pth weights from GFPGAN releases. Adapter and weight loading verified.",
+        "CodeFormer++ has no public release: this runs RestoreFormer (Apache-2.0) with "
+        "GFPGAN's RestoreFormer.pth. Covered by the real-inference test.",
     ),
     "tdm": (
         "unavailable",

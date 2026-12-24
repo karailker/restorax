@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib
+import re
+from pathlib import Path
 
 import pytest
 
@@ -66,3 +68,15 @@ def test_catalog_waifu2x_matches_adapter() -> None:
     module = importlib.import_module(_SR + "waifu2x")
 
     assert CATALOG_BY_NAME["waifu2x"].urls == {"anime.7z": module._WEIGHT_ARCHIVE_URL}
+
+
+def test_adapters_look_for_weights_where_download_models_puts_them() -> None:
+    """download-models writes to <model_dir>/<catalog name>/."""
+    restorers = Path(__file__).parents[2] / "restorax" / "restorers"
+    used = {
+        name
+        for path in restorers.rglob("*.py")
+        for name in re.findall(r'settings\.model_dir\) / "(\w+)"', path.read_text())
+    }
+
+    assert used - set(CATALOG_BY_NAME) == set()
