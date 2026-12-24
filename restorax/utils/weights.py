@@ -79,6 +79,7 @@ def load_state(
     *,
     name: str,
     ignore_missing: tuple[str, ...] = (),
+    assign: bool = False,
 ) -> None:
     """Load ``state_dict`` into ``model``; the two must match exactly.
 
@@ -91,7 +92,9 @@ def load_state(
     """
     state = {key.removeprefix("module."): value for key, value in state_dict.items()}
     try:
-        result = model.load_state_dict(state, strict=False)
+        # assign: take the tensors themselves, for a model built on the meta device
+        kwargs = {"assign": True} if assign else {}
+        result = model.load_state_dict(state, strict=False, **kwargs)
     except RuntimeError as exc:
         raise RestorerLoadError(f"{name} checkpoint does not fit the model: {exc}") from exc
     missing = [k for k in result.missing_keys if k not in ignore_missing]

@@ -51,48 +51,6 @@ class TestWaifu2x:
         assert not restorer.is_loaded
 
 
-# ── FlashVSRRestorer ──────────────────────────────────────────────────────────
-
-
-class TestFlashVSR:
-    @pytest.fixture
-    def restorer(self):
-        from restorax.restorers.super_resolution.flashvsr import FlashVSRRestorer
-
-        r = FlashVSRRestorer()
-        mock_model = MagicMock()
-        # video shape: (1, T, C, H, W) → output same shape with 4x spatial
-        mock_model.side_effect = lambda v: torch.nn.functional.interpolate(
-            v.flatten(0, 1), scale_factor=4, mode="nearest"
-        ).unflatten(0, (v.shape[0], v.shape[1]))
-        r._model = mock_model
-        r._device = torch.device("cpu")
-        r._loaded = True
-        return r
-
-    def test_name(self):
-        from restorax.restorers.super_resolution.flashvsr import FlashVSRRestorer
-
-        assert FlashVSRRestorer().name == "flashvsr_x4"
-
-    def test_capabilities(self, restorer):
-        caps = restorer.capabilities
-        assert caps.scale_factor == 4
-        assert caps.requires_temporal
-        assert caps.min_vram_gb <= 4.0  # lightweight
-        assert "fast" in caps.tags
-
-    def test_process_sequence_4x(self, restorer):
-        frames = [np.zeros((16, 16, 3), dtype=np.uint8) for _ in range(3)]
-        result = restorer.process_sequence(frames, RestorerParams(half_precision=False))
-        assert len(result) == 3
-        assert result[0].shape == (64, 64, 3)
-
-    def test_unload(self, restorer):
-        restorer.unload()
-        assert not restorer.is_loaded
-
-
 # ── EvTextureRestorer ─────────────────────────────────────────────────────────
 
 

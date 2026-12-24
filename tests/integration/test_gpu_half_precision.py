@@ -18,6 +18,7 @@ _CASES = {
     "vrt": ("vrt", "VRTRestorer", 4),
     "evtexture": ("evtexture", "EvTextureRestorer", 4),
     "mamba_ir": ("mamba_ir", "MambaIRRestorer", 4),
+    "flashvsr": ("flashvsr", "FlashVSRRestorer", 4),
 }
 
 
@@ -170,3 +171,36 @@ def test_mamba_ir_upscales_a_pal_frame_with_default_params() -> None:
 
     assert out.shape == truth.shape
     assert error(out, truth) < error(resize(low, 2880, 2304), truth)
+
+
+@pytest.mark.gpu
+@_needs_10gb
+@pytest.mark.requires_weights("flashvsr")
+def test_flashvsr_upscales_a_pal_clip_with_default_params() -> None:
+    """Sharper than bicubic and still faithful, on frames too large to run in one piece.
+
+    A generative model invents detail, so bicubic can score higher on PSNR.
+    """
+    cv2 = pytest.importorskip("cv2")
+    data = pytest.importorskip("skimage.data")
+    from restorax.core.restorer import RestorerParams
+    from restorax.restorers.super_resolution.flashvsr import FlashVSRRestorer
+
+    def sharpness(image: np.ndarray) -> float:
+        return float(cv2.Laplacian(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY), cv2.CV_64F).var())
+
+    truth = cv2.resize(data.astronaut(), (2880, 2304), interpolation=cv2.INTER_CUBIC)
+    low = cv2.resize(truth, (720, 576), interpolation=cv2.INTER_AREA)
+    bicubic = cv2.resize(low, (2880, 2304), interpolation=cv2.INTER_CUBIC)
+    restorer = FlashVSRRestorer()
+
+    restorer.load(torch.device("cuda"))
+    try:
+        out = restorer.process_sequence([low] * 16, RestorerParams())
+    finally:
+        restorer.unload()
+
+    assert len(out) == 16 and out[-1].shape == truth.shape
+    mse = float(np.mean((out[-1].astype(np.float32) - truth) ** 2))
+    assert 10 * np.log10(255**2 / mse) > 25.0
+    assert sharpness(out[-1]) > sharpness(bicubic)

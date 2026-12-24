@@ -66,7 +66,7 @@ document.addEventListener('DOMContentLoaded', () => {
 | 6 | TDM | ❌ unavailable | No public code or weights found for a video-SR model by this name |
 | 7 | SeedVR | ❌ GPU only | Official SeedVR/SeedVR2 weights exist on Hugging Face but need >= 24 GB VRAM; adapter not implemented |
 | 8 | Waifu2x | ✅ real | Arch vendored (`UpConv_7`, GPLv3, yu45020/Waifu2x); weights downloaded+extracted from upstream 7z via `py7zr` (`restorax[waifu2x]`) |
-| 9 | FlashVSR | ❌ GPU only | Upstream (OpenImagingLab/FlashVSR, Apache-2.0) is a diffusion model needing Block-Sparse Attention on CUDA; the earlier \"lightweight recurrent\" description was inaccurate |
+| 9 | FlashVSR | ⚙️ GPU only | [FlashVSR+](https://github.com/OpenImagingLab/FlashVSR_Plus) Turbo (Apache-2.0), one-step diffusion, 6.6 GB download. About 5 s per 720×576 frame and 6.4 GB of GPU memory on an RTX 3080. It invents detail, so judge it by eye rather than by PSNR, and do not expect small text to survive. Not covered by CI |
 | 10 | EvTexture | ✅ real | Arch vendored (Apache-2.0, DachunKai/EvTexture); weights from GitHub releases (`EvTexture_REDS_BIx4.pth`), HF repo was dead |
 | 11 | CodeFormer | ✅ real | Arch vendored from sczhou/CodeFormer; weights auto-downloaded |
 | 12 | CodeFormer++ | ✅ real | No official CodeFormer++ release; runs the vendored RestoreFormer arch (Apache-2.0) with GFPGAN's `RestoreFormer.pth` (277 MB) as a substitute |
@@ -86,11 +86,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
 ✅ real — produces real output with real weights (or is a classical method by design, like YADIF).
 ⚠️ fallback — runs, but through a classical (non-neural) fallback.
+⚙️ GPU only — real output on a CUDA GPU; checked on one card rather than in CI.
 ❌ needs work — public weights/code exist, but the adapter or architecture is unfinished.
 ❌ GPU only — upstream needs CUDA-only kernels or very large VRAM; not implemented here.
 ❌ unavailable — no public code or weights could be found.
 
-**16 of 25 models work today, 3 run through classical fallbacks, 6 are not usable yet.**
+**16 of 25 models work today, 2 more on a CUDA GPU (MambaIR, FlashVSR), 3 run through classical
+fallbacks, 4 are not usable yet.**
 Every neural video model marked real runs a real-weight inference test; Demucs and VoiceFixer do not have one yet.
 The machine-readable version of this table, with the evidence for each entry, is `_STATUS` in
 [`restorax/models_catalog.py`](https://github.com/karailker/restorax/blob/main/restorax/models_catalog.py);

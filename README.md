@@ -105,8 +105,8 @@ Not every registered restorer ships working weights yet. This table is the sourc
 | **Ready** (real output, real weights) | Real-ESRGAN, VRT, DDColor, Waifu2x, EvTexture, CodeFormer, GFPGAN, ProPainter (scratch removal), YADIF, Demucs, VoiceFixer, HDRTVDM, RIFE, DicFace, BasicVSR++, CodeFormer++ (RestoreFormer) |
 | **Classical fallback** (no neural weights wired) | Video Stabilization, GaVS, RNNoise |
 | **Needs work** (public weights/code exist, adapter unfinished) | AI Deinterlace |
-| **GPU only, extra install** (works, but checked on one GPU rather than in CI) | MambaIR ([setup](docs/samples.md#mambair-setup)) |
-| **GPU only** (upstream needs CUDA-only kernels or very large VRAM; not implemented) | FlashVSR, SeedVR, Upscale-A-Video |
+| **GPU only** (works on a 10 GB CUDA GPU, but checked on one card rather than in CI) | FlashVSR (FlashVSR+ Turbo), MambaIR ([extra install](docs/samples.md#mambair-setup)) |
+| **GPU only** (upstream needs CUDA-only kernels or very large VRAM; not implemented) | SeedVR, Upscale-A-Video |
 | **Unavailable** (no public release found) | TDM |
 
 Every neural video model listed as ready runs a real-weight inference test (`real-weights.yml`); Demucs and VoiceFixer do not have one yet.
@@ -135,7 +135,7 @@ Parameters: `style` (0/1/2) and `strength` (0–2). Frames are round-tripped thr
 
 > † Not usable yet (see [Model status](#model-status)): the figures for these rows are literature or placeholder values, not RestoraX measurements.
 >
-> ‡ Speed and VRAM measured on an RTX 3080 with a 720×576 input; the quality figures are literature values.
+> ‡ Speed and VRAM measured on an RTX 3080 with a 720×576 input; the quality figures are literature values (— where none has been checked). `flashvsr_x4` is generative and can score below bicubic on PSNR.
 >
 > **Caveat:** the numbers below are *indicative* targets taken from the cited papers and stub-model CPU timings, **not** measurements of RestoraX with real weights for models marked as needing weights above. Reproduce with `scripts/run_benchmarks.py`.
 
@@ -166,7 +166,7 @@ Test images: Lena/Cameraman/Baboon/Urban reproductions (public-domain equivalent
 |---|---|---|---|---|---|---|
 | `waifu2x_x2` (2×) | Nagadomi 2014 | 29.0 | 0.830 | 0.115 | ~80 | 1 GB |
 | `real_esrgan_x4plus` | Wang et al. ICCVW 2021 | 28.4 | 0.821 | 0.123 | ~12 | 4 GB |
-| `flashvsr_x4`† | — 2024 | 28.8 | 0.827 | 0.119 | ~40 | 2 GB |
+| `flashvsr_x4`‡ | Zhuang et al. 2025 | — | — | — | ~0.2 | 6.4 GB |
 | `mamba_ir_x4`‡ | Guo et al. ECCV 2024 | 29.1 | 0.835 | 0.118 | ~0.15 | 2.2 GB |
 | `evtexture_x4` | Kai et al. ICML 2024 | 29.6 | 0.843 | 0.112 | ~8 | 6 GB |
 | `basicvsr_pp_x4`† | Chan et al. CVPR 2022 | 30.2 | 0.851 | 0.109 | ~3 | 8 GB |
