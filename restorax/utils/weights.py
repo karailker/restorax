@@ -1,4 +1,4 @@
-"""Download model weights from plain HTTPS URLs (e.g. GitHub release assets)."""
+"""Download model weights and load them into architectures."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from restorax.core.exceptions import RestorerLoadError
 
@@ -70,3 +71,33 @@ def download_file(
     finally:
         tmp.unlink(missing_ok=True)
     return dest
+
+
+def load_state(
+    model: Any,
+    state_dict: dict[str, Any],
+    *,
+    name: str,
+    ignore_missing: tuple[str, ...] = (),
+) -> None:
+    """Load ``state_dict`` into ``model``; the two must match exactly.
+
+    A leading ``module.`` (DataParallel) is stripped. A model key without a weight
+    would keep its random initialisation, and a weight without a model key means a
+    layer was never built. Both produce garbage without saying so.
+
+    Raises:
+        RestorerLoadError: on missing keys, unexpected keys or shape mismatches.
+    """
+    state = {key.removeprefix("module."): value for key, value in state_dict.items()}
+    try:
+        result = model.load_state_dict(state, strict=False)
+    except RuntimeError as exc:
+        raise RestorerLoadError(f"{name} checkpoint does not fit the model: {exc}") from exc
+    missing = [k for k in result.missing_keys if k not in ignore_missing]
+    for kind, keys in (("missing", missing), ("unexpected", list(result.unexpected_keys))):
+        if keys:
+            raise RestorerLoadError(
+                f"{name} checkpoint does not match the architecture: "
+                f"{len(keys)} {kind} keys, e.g. {keys[:3]}"
+            )

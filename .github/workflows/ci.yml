@@ -50,7 +50,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -70,7 +70,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -104,7 +104,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -139,7 +139,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -223,7 +223,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e .
           pip install pip-audit "setuptools>=83"
@@ -233,8 +233,11 @@ jobs:
       # release exists, an attacker needs control of the process environment, and RestoraX
       # only uses basicsr's network architectures, never its SLURM launcher.
       # Remove the ignore once basicsr ships a fix.
+      # Ignored: CVE-2026-137940 (pillow ImageMath divide/modulo can crash the process on
+      # INT32_MIN / -1). No fixed release yet (13.0.0 is the latest), and RestoraX never
+      # calls ImageMath. Remove the ignore once pillow ships a fix.
       - name: pip-audit
-        run: pip-audit --skip-editable --progress-spinner off --ignore-vuln PYSEC-2026-1215
+        run: pip-audit --skip-editable --progress-spinner off --ignore-vuln PYSEC-2026-1215 --ignore-vuln CVE-2026-137940
 
   npm-audit:
     name: Dependency audit (npm audit)

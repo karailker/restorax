@@ -8,6 +8,7 @@ import numpy as np
 
 from restorax.dag.context import ExecutionContext, ProgressEmitter
 from restorax.dag.nodes.restore import RestoreNode
+from tests.conftest import RED_RGB, BGRSpyRestorer
 
 
 def _make_ctx_for_restore(restorer_mock):
@@ -29,6 +30,7 @@ def test_restore_node_calls_process_frame():
     frame = np.zeros((4, 4, 3), dtype=np.uint8)
     caps = MagicMock()
     caps.requires_temporal = False
+    caps.input_color_space = caps.output_color_space = "rgb"
     restorer = MagicMock()
     restorer.capabilities = caps
     restorer.process_frame.return_value = frame
@@ -48,3 +50,13 @@ def test_restore_node_roundtrip():
     restored = RestoreNode.from_dict(data)
     assert restored.restorer_name == "waifu2x"
     assert restored.params_dict["scale"] == 2
+
+
+def test_restore_node_hands_a_bgr_restorer_bgr_frames_and_returns_rgb():
+    restorer = BGRSpyRestorer()
+    node = RestoreNode(id="r1", name="R1", restorer_name="codeformer")
+
+    result = asyncio.run(node.execute(_make_ctx_for_restore(restorer), {"chunks": [[RED_RGB]]}))
+
+    assert restorer.seen == [[0, 0, 255]]
+    assert np.array_equal(result.outputs["chunks"][0][0], RED_RGB)
