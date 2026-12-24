@@ -295,6 +295,11 @@ RESTORAX_REDIS_URL=redis://localhost:6379/0
 
 Model weights download automatically from HuggingFace Hub on first use.
 
+The API has no login by default. Set `RESTORAX_API_KEY` to require a key on every route except
+`/health`: API clients send it as the `X-API-Key` header, and the web UI asks for it once and
+keeps a cookie. The cookie only works when the UI and the API are on the same site (for example
+both on `localhost`, or on subdomains of one domain). Use HTTPS outside your own machine.
+
 Full reference: [docs/guides/configuration.md](docs/guides/configuration.md)
 
 ---

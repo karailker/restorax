@@ -16,6 +16,16 @@ _job_duration_histogram = None
 _active_jobs_counter = None
 
 
+def _drop_credentials(event: Any, hint: Any) -> Any:
+    """Keep the API key and session cookie out of what is sent to Sentry."""
+    request = event.get("request") or {}
+    request.pop("cookies", None)
+    headers = request.get("headers") or {}
+    for name in [h for h in headers if h.lower() in ("x-api-key", "cookie")]:
+        headers[name] = "[Filtered]"
+    return event
+
+
 def configure_telemetry(settings: Settings) -> None:
     """Set up OTEL TracerProvider + MeterProvider. Idempotent."""
     global _configured, _jobs_counter, _job_duration_histogram, _active_jobs_counter
@@ -61,6 +71,10 @@ def configure_telemetry(settings: Settings) -> None:
                 dsn=settings.sentry_dsn,
                 traces_sample_rate=1.0,
                 integrations=[StarletteIntegration(), FastApiIntegration(), CeleryIntegration()],
+                before_send=_drop_credentials,
+                before_send_transaction=_drop_credentials,
+                # stack variables would carry the API key and the request headers
+                include_local_variables=not settings.api_key.get_secret_value(),
             )
         except (ImportError, TypeError):
             logger.warning(

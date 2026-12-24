@@ -7,11 +7,16 @@ import { AppShell } from "@/components/layout/AppShell";
 import Dashboard from "@/pages/Dashboard";
 import PipelineBuilder from "@/pages/PipelineBuilder";
 import JobDetail from "@/pages/JobDetail";
+import { ApiKeyGate } from "@/components/layout/ApiKeyGate";
 
 const router = createBrowserRouter([
   {
     path: "/",
-    element: <AppShell />,
+    element: (
+      <ApiKeyGate>
+        <AppShell />
+      </ApiKeyGate>
+    ),
     children: [
       { index: true, element: <Dashboard /> },
       { path: "builder", element: <PipelineBuilder /> },
