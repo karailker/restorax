@@ -6,7 +6,7 @@ import pytest
 import torch
 
 from restorax.core.exceptions import RestorerLoadError
-from restorax.utils.weights import load_legacy_checkpoint, load_state
+from restorax.utils.weights import load_state
 
 
 def _model() -> torch.nn.Module:
@@ -48,25 +48,13 @@ def test_returns_unexpected_keys_and_honours_ignore_missing() -> None:
     assert unexpected == ["extra.weight"]
 
 
-def test_legacy_checkpoint_loads_tensors(tmp_path) -> None:
+def test_installed_torch_reads_pre_zipfile_checkpoints(tmp_path) -> None:
+    """GFPGAN, RestoreFormer, ProPainter, BasicVSR++ and facexlib weights are this old
+    format, and facexlib/gfpgan call torch.load themselves (weights_only by default).
+    torch 2.16 stopped reading it, hence the upper bound in pyproject.toml."""
     path = tmp_path / "legacy.pth"
     torch.save({"state_dict": _model().state_dict()}, path, _use_new_zipfile_serialization=False)
 
-    loaded = load_legacy_checkpoint(path)
+    loaded = torch.load(path, map_location="cpu", weights_only=True)
 
     assert list(loaded["state_dict"]) == ["0.weight", "0.bias"]
-
-
-class _Payload:
-    def __reduce__(self):
-        return (print, ("payload executed",))
-
-
-def test_legacy_checkpoint_refuses_to_run_code(tmp_path, capsys) -> None:
-    path = tmp_path / "evil.pth"
-    torch.save({"x": _Payload()}, path, _use_new_zipfile_serialization=False)
-
-    with pytest.raises(RestorerLoadError, match="checkpoint references .*print"):
-        load_legacy_checkpoint(path)
-
-    assert "payload executed" not in capsys.readouterr().out

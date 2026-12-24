@@ -5,12 +5,10 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-import pickle  # noqa: S403
 import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 from restorax.core.exceptions import RestorerLoadError
@@ -108,39 +106,3 @@ def load_state(
             "%s: %d checkpoint keys unused, e.g. %s", name, len(unexpected), unexpected[:3]
         )
     return unexpected
-
-
-# What a plain tensor checkpoint needs to unpickle; anything else is refused.
-_CHECKPOINT_GLOBALS = frozenset(
-    {
-        ("collections", "OrderedDict"),
-        ("torch", "FloatStorage"),
-        ("torch._utils", "_rebuild_tensor_v2"),
-    }
-)
-
-
-class _CheckpointUnpickler(pickle.Unpickler):
-    def find_class(self, module: str, name: str) -> Any:
-        if (module, name) not in _CHECKPOINT_GLOBALS:
-            raise pickle.UnpicklingError(f"checkpoint references {module}.{name}")
-        return super().find_class(module, name)
-
-
-def load_legacy_checkpoint(path: Path) -> Any:
-    """Read a pre-zipfile torch checkpoint without allowing it to run code.
-
-    ``torch.load(weights_only=True)`` rejects that format, and ``weights_only=False``
-    alone would execute whatever the pickle says.
-    """
-    import torch
-
-    restricted = SimpleNamespace(
-        __name__="restricted_pickle",
-        Unpickler=_CheckpointUnpickler,
-        load=lambda file, **kwargs: _CheckpointUnpickler(file, **kwargs).load(),
-    )
-    try:
-        return torch.load(path, map_location="cpu", weights_only=False, pickle_module=restricted)
-    except (pickle.UnpicklingError, RuntimeError, OSError) as exc:
-        raise RestorerLoadError(f"Cannot read checkpoint {path}: {exc}") from exc

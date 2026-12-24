@@ -19,7 +19,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # The API does not run inference, but it must be able to import the restorer
 # catalog: `restorax.api.routers.models` imports every restorer, and those import
 # torch / opencv. CPU torch keeps the image small enough to boot.
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu
+RUN pip install "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
 RUN pip install \
     fastapi \
     "uvicorn[standard]" \

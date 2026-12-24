@@ -188,8 +188,7 @@ def _load_state_dict(path: Path) -> dict[str, torch.Tensor]:
         if isinstance(ckpt, dict) and key in ckpt:
             ckpt = ckpt[key]
             break
-    state = ckpt
-    return state
+    return dict(ckpt)
 
 
 def _download_weights(variant: str) -> tuple[Path, dict[str, Any] | None]:

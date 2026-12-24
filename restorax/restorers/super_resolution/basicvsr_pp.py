@@ -31,7 +31,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
-from restorax.utils.weights import download_file, load_legacy_checkpoint, load_state
+from restorax.utils.weights import download_file, load_state
 
 logger = logging.getLogger(__name__)
 
@@ -96,7 +96,10 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
         logger.info("Loading BasicVSR++ from %s on %s", weight_path, device)
 
         model = BasicVSRPlusPlus(mid_channels=64, num_blocks=7, spynet_path=None)
-        checkpoint = load_legacy_checkpoint(weight_path)
+        try:
+            checkpoint = torch.load(weight_path, map_location="cpu", weights_only=True)
+        except Exception as exc:
+            raise RestorerLoadError(f"Failed to load checkpoint: {exc}") from exc
         state = {
             _basicsr_key(key): value
             for key, value in checkpoint["state_dict"].items()

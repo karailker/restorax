@@ -50,7 +50,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -70,7 +70,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -104,7 +104,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -139,7 +139,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e ".[dev]"
 
@@ -223,7 +223,7 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
           pip install basicsr av opencv-python-headless
           pip install -e .
           pip install pip-audit "setuptools>=83"
