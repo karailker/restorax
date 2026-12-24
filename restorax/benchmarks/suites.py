@@ -153,7 +153,9 @@ class FaceRestorationSuite:
             _, buf = cv2.imencode(
                 ".jpg", cv2.cvtColor(deg, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, quality]
             )
-            deg = cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+            decoded = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+            assert decoded is not None
+            deg = cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
             pairs.append(FramePair(degraded=deg, reference=ref, name=f"face_deg_{i}"))
         return pairs
 

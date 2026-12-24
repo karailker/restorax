@@ -28,10 +28,11 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import download_file
 
 logger = logging.getLogger(__name__)
 
-_HF_REPO = "nlightcho/gfpgan_v14"
+_WEIGHT_URL = "https://github.com/TencentARC/GFPGAN/releases/download/v1.3.4/GFPGANv1.4.pth"
 _WEIGHT_FILE = "GFPGANv1.4.pth"
 
 
@@ -139,16 +140,4 @@ class GFPGANRestorer(BaseRestorer):
 
     @staticmethod
     def _download_weights(model_dir: Path) -> Path:
-        try:
-            from huggingface_hub import hf_hub_download
-        except ImportError as exc:
-            raise RestorerLoadError("huggingface_hub required.") from exc
-
-        logger.info("Downloading GFPGAN v1.4 weights…")
-        model_dir.mkdir(parents=True, exist_ok=True)
-        path = hf_hub_download(
-            repo_id=_HF_REPO,
-            filename=_WEIGHT_FILE,
-            local_dir=str(model_dir),
-        )
-        return Path(path)
+        return download_file(_WEIGHT_URL, model_dir / _WEIGHT_FILE)

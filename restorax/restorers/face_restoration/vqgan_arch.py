@@ -18,7 +18,7 @@ def normalize(in_channels):
     return torch.nn.GroupNorm(num_groups=32, num_channels=in_channels, eps=1e-6, affine=True)
     
 
-@torch.jit.script
+# upstream decorates this with torch.jit.script, which torch 2.16 removed
 def swish(x):
     return x*torch.sigmoid(x)
 

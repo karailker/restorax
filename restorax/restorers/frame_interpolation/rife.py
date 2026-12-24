@@ -26,7 +26,10 @@ Output note: RIFE doubles the frame count. The calling pipeline / VideoWriter
 
 from __future__ import annotations
 
+import hashlib
 import logging
+import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -39,10 +42,15 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import download_file, load_state
 
 logger = logging.getLogger(__name__)
 
-_HF_REPO = "AlexWortega/RIFE"
+# The official v4.22 release archive; the adapter extracts the checkpoint from it.
+# The URL lives in the model catalog; this hash is the official Google Drive file.
+_ARCHIVE = "RIFE_v4.22.zip"
+_ARCHIVE_SHA256 = "466dfd5f310c5c32ed12904d0e22bfc2f793f17e41808353d4378bbe2c60cb9c"
+_ARCHIVE_MEMBER = "RIFEv4.22/train_log/flownet.pkl"
 _WEIGHT_FILE = "flownet.pkl"
 
 
@@ -80,12 +88,10 @@ class RIFERestorer(BaseRestorer):
     # ── Lifecycle ─────────────────────────────────────────────────────────────
 
     def load(self, device: torch.device) -> None:
-        weight_path = self._try_resolve_weight_path()
-        logger.info("Loading RIFE v4 (weights=%s) on %s", weight_path or "none", device)
-        self._model = self._build_model(weight_path or Path(""), device)
+        self._model = self._build_model(self._resolve_weight_path, device)
         self._device = device
         self._loaded = True
-        logger.info("RIFE v4 loaded")
+        logger.info("RIFE v4.22 loaded on %s", device)
 
     def unload(self) -> None:
         del self._model
@@ -131,21 +137,15 @@ class RIFERestorer(BaseRestorer):
         params: RestorerParams,
     ) -> np.ndarray:
         """Produce a single midpoint frame between frame0 and frame1."""
-        assert self._device is not None
-
-        # Try the vendored RIFE model first
-        if hasattr(self._model, "inference"):
-            t0 = self._frame_to_tensor(frame0)
-            t1 = self._frame_to_tensor(frame1)
-            t0, t1, (ph, pw) = self._pad_to_multiple(t0, t1, multiple=32)
-            with torch.inference_mode():
-                mid_t = self._model.inference(t0, t1, timestep=0.5)  # type: ignore[union-attr,attr-defined]
-            if ph or pw:
-                mid_t = mid_t[:, :, : mid_t.shape[2] - ph, : mid_t.shape[3] - pw]
-            return self._tensor_to_frame(mid_t)
-
-        # Fallback: linear blend (correct contract, lower quality)
-        return (frame0.astype(np.float32) * 0.5 + frame1.astype(np.float32) * 0.5).astype(np.uint8)
+        assert self._model is not None and self._device is not None
+        t0 = self._frame_to_tensor(frame0)
+        t1 = self._frame_to_tensor(frame1)
+        t0, t1, (ph, pw) = self._pad_to_multiple(t0, t1, multiple=32)
+        with torch.inference_mode():
+            mid_t = self._model.inference(t0, t1, timestep=0.5)  # type: ignore[attr-defined]
+        if ph or pw:
+            mid_t = mid_t[:, :, : mid_t.shape[2] - ph, : mid_t.shape[3] - pw]
+        return self._tensor_to_frame(mid_t)
 
     @staticmethod
     def _pad_to_multiple(
@@ -183,53 +183,43 @@ class RIFERestorer(BaseRestorer):
         )
 
     @staticmethod
-    def _build_model(weight_path: Path, device: torch.device) -> object:
-        """Load IFNet from vendored rife_arch/ or fall back to a linear-blend stub."""
+    def _build_model(weights: Callable[[], Path], device: torch.device) -> object:
+        """Build the vendored IFNet and load the v4.22 checkpoint; never run untrained."""
         try:
             from restorax.restorers.frame_interpolation.rife_arch import IFNet
-
-            model = IFNet().to(device)
-            if weight_path.exists():
-                ckpt = torch.load(str(weight_path), map_location="cpu", weights_only=True)
-                # Practical-RIFE checkpoints may be wrapped under "model"
-                state = ckpt.get("model", ckpt)
-                model.load_state_dict(state, strict=False)
-            model.eval()
-            logger.info("RIFE IFNet loaded with vendored arch")
-            return _RIFEIFNetWrapper(model, device)
-        except Exception as exc:
+        except ImportError as exc:
             raise RestorerLoadError(
                 f"RIFE arch unavailable: {exc}. Ensure rife_arch is vendored."
             ) from exc
 
-    def _try_resolve_weight_path(self) -> Path | None:
-        from restorax.config import settings
-
-        model_dir = Path(settings.model_dir) / "rife"
-        weight_path = model_dir / _WEIGHT_FILE
-        if weight_path.exists():
-            return weight_path
+        weight_path = weights()
+        model = IFNet().to(device)
         try:
-            return self._download_weights(model_dir)
+            state = torch.load(weight_path, map_location="cpu", weights_only=True)
         except Exception as exc:
-            logger.warning("RIFE weights unavailable (%s) — using arch with random init", exc)
-            return None
+            raise RestorerLoadError(f"Failed to read RIFE weights {weight_path}: {exc}") from exc
+        load_state(model, state, name="RIFE")
+        model.eval()
+        return _RIFEIFNetWrapper(model, device)
 
     @staticmethod
-    def _download_weights(model_dir: Path) -> Path:
-        try:
-            from huggingface_hub import hf_hub_download
-        except ImportError as exc:
-            raise RestorerLoadError("huggingface_hub required.") from exc
+    def _resolve_weight_path() -> Path:
+        """Return flownet.pkl, downloading and unpacking the release archive if needed."""
+        from restorax.config import settings
+        from restorax.models_catalog import CATALOG_BY_NAME
 
-        logger.info("Downloading RIFE v4 weights…")
-        model_dir.mkdir(parents=True, exist_ok=True)
-        path = hf_hub_download(
-            repo_id=_HF_REPO,
-            filename=_WEIGHT_FILE,
-            local_dir=str(model_dir),
-        )
-        return Path(path)
+        model_dir = Path(settings.model_dir) / "rife"
+        archive = model_dir / _ARCHIVE
+        weight_path = model_dir / _WEIGHT_FILE
+        if weight_path.exists() and not archive.exists():
+            return weight_path  # placed by hand; load_state still checks it
+        if not archive.exists():
+            download_file(CATALOG_BY_NAME["rife"].urls[_ARCHIVE], archive, sha256=_ARCHIVE_SHA256)
+        if hashlib.sha256(archive.read_bytes()).hexdigest() != _ARCHIVE_SHA256:
+            raise RestorerLoadError(f"{archive} does not match the official RIFE release")
+        with zipfile.ZipFile(archive) as bundle:
+            weight_path.write_bytes(bundle.read(_ARCHIVE_MEMBER))
+        return weight_path
 
 
 class _RIFEIFNetWrapper:
@@ -243,6 +233,6 @@ class _RIFEIFNetWrapper:
         self, img0: torch.Tensor, img1: torch.Tensor, timestep: float = 0.5
     ) -> torch.Tensor:
         x = torch.cat((img0, img1), dim=1)  # (1, 6, H, W)
-        merged, _, _ = self._net(x, timestep=timestep)
-        mid: torch.Tensor = merged
+        _, _, merged = self._net(x, timestep, scale_list=[8, 4, 2, 1])
+        mid: torch.Tensor = merged[3]
         return mid

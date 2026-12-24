@@ -176,23 +176,23 @@ class CodeFormerRestorer(BaseRestorer):
             restored = self._tensor_to_face(output)
             restored_faces.append(restored)
 
-        helper.add_restored_face(restored_faces)  # type: ignore[union-attr,attr-defined]
-        helper.paste_faces_to_input_image()  # type: ignore[union-attr,attr-defined]
-        result = helper.output  # type: ignore[union-attr,attr-defined]
-
-        return result if result is not None else frame
+        for face in restored_faces:
+            helper.add_restored_face(face)  # type: ignore[union-attr,attr-defined]
+        helper.get_inverse_affine(None)  # type: ignore[union-attr,attr-defined]
+        result: np.ndarray = helper.paste_faces_to_input_image()  # type: ignore[union-attr,attr-defined]
+        return result
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _face_to_tensor(self, face_bgr: np.ndarray) -> torch.Tensor:
         assert self._device is not None
         face_rgb = cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB)
-        t = torch.from_numpy(face_rgb).float().div(255.0).permute(2, 0, 1)
+        t = torch.from_numpy(face_rgb).float().div(127.5).sub(1.0).permute(2, 0, 1)
         return t.unsqueeze(0).to(self._device)
 
     @staticmethod
     def _tensor_to_face(tensor: torch.Tensor) -> np.ndarray:
-        face = tensor.squeeze(0).permute(1, 2, 0).float().clamp(0, 1).mul(255.0).byte()
+        face = tensor.squeeze(0).permute(1, 2, 0).float().add(1.0).clamp(0, 2).mul(127.5).byte()
         face_bgr = cv2.cvtColor(face.cpu().numpy(), cv2.COLOR_RGB2BGR)
         return face_bgr
 

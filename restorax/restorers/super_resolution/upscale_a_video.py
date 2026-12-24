@@ -157,6 +157,7 @@ class UpscaleAVideoRestorer(BaseRestorer):
             from PIL import Image
 
             pil_frames = [Image.fromarray(f) for f in frames]
+            assert self._pipe is not None
             result = self._pipe(  # type: ignore[operator]
                 image=pil_frames,
                 num_inference_steps=num_steps,

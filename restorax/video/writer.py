@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from fractions import Fraction
 from pathlib import Path
+from typing import cast
 
 import av
 import numpy as np
@@ -56,13 +57,17 @@ class VideoWriter:
         try:
             self._path.parent.mkdir(parents=True, exist_ok=True)
             self._container = av.open(str(self._path), mode="w")
-            self._video_stream = self._container.add_stream(  # type: ignore[assignment]
-                self._codec, rate=Fraction(self._fps).limit_denominator(1001)
+            stream = cast(
+                "av.video.stream.VideoStream",
+                self._container.add_stream(
+                    self._codec, rate=Fraction(self._fps).limit_denominator(1001)
+                ),
             )
-            self._video_stream.width = self._out_width
-            self._video_stream.height = self._out_height
-            self._video_stream.pix_fmt = "yuv420p"
-            self._video_stream.options = {"crf": str(self._crf)}
+            stream.width = self._out_width
+            stream.height = self._out_height
+            stream.pix_fmt = "yuv420p"
+            stream.options = {"crf": str(self._crf)}
+            self._video_stream = stream
         except Exception as exc:
             raise VideoWriteError(f"Cannot open output {self._path}: {exc}") from exc
 

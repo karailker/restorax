@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', () => {
 | # | Model | Status | Notes |
 |---|-------|--------|-------|
 | 1 | RealESRGAN x4plus | ✅ real | Weights: `models/real_esrgan/` |
-| 2 | BasicVSR++ | ✅ real | Architecture vendored in BasicSR; official REDS weights wired from `maybleMyers/interpolate` (`BasicVSR_PlusPlus_REDS4.pth`, 20 MB) |
+| 2 | BasicVSR++ | ✅ real | BasicSR architecture with the official OpenMMLab REDS4 checkpoint (28 MB); beats bicubic in the real-weight test |
 | 3 | Upscale-A-Video | ❌ GPU only | Diffusion model (NTU S-Lab License 1.0, non-commercial); only an adapter shim exists, the real pipeline is not ported |
 | 4 | VRT | ✅ real | Arch vendored (CC BY-NC 4.0); official `001_VRT_videosr_bi_REDS_6frames.pth` (166 MB) downloads from the project's GitHub release; verified on CPU, +2.8 to +5.8 dB over bicubic |
 | 5 | MambaIR | ❌ GPU only | Needs the `mamba-ssm` CUDA kernels (no CPU path); architecture not vendored |
@@ -69,13 +69,13 @@ document.addEventListener('DOMContentLoaded', () => {
 | 9 | FlashVSR | ❌ GPU only | Upstream (OpenImagingLab/FlashVSR, Apache-2.0) is a diffusion model needing Block-Sparse Attention on CUDA; the earlier \"lightweight recurrent\" description was inaccurate |
 | 10 | EvTexture | ✅ real | Arch vendored (Apache-2.0, DachunKai/EvTexture); weights from GitHub releases (`EvTexture_REDS_BIx4.pth`), HF repo was dead |
 | 11 | CodeFormer | ✅ real | Arch vendored from sczhou/CodeFormer; weights auto-downloaded |
-| 12 | CodeFormer++ | ✅ real | No official CodeFormer++ release; runs the vendored RestoreFormer arch (Apache-2.0) with GFPGAN's `RestoreFormer.pth` (277 MB) as a robust substitution; loading verified |
-| 13 | GFPGAN | ✅ real | Fixed dead HF repo → `nlightcho/gfpgan_v14` |
-| 14 | DicFace | ✅ real | Arch vendored (NTU S-Lab 1.0 NC); official weights at `fudan-generative-ai/DicFace_model` (`CodeFormer/bfr_100k.pth`, 887 MB); adapter and checkpoint loading verified |
+| 12 | CodeFormer++ | ✅ real | No official CodeFormer++ release; runs the vendored RestoreFormer arch (Apache-2.0) with GFPGAN's `RestoreFormer.pth` (277 MB) as a substitute |
+| 13 | GFPGAN | ✅ real | Official `GFPGANv1.4.pth` from the TencentARC/GFPGAN GitHub release |
+| 14 | DicFace | ✅ real | Arch vendored (NTU S-Lab 1.0 NC); official weights at `fudan-generative-ai/DicFace_model` (887 MB); restores the largest face of each frame from a 5-frame clip |
 | 15 | DDColor | ✅ real | Architecture vendored (Apache-2.0, piddnad/DDColor); official `piddnad/ddcolor_modelscope` weights (`pytorch_model.bin`, 912 MB) verified in CI on CPU; frame-by-frame, colors can flicker in video |
-| 16 | RIFE | ✅ real | Architecture (IFNet) vendored and official weights wired from `AlexWortega/RIFE` (`flownet.pkl`, 12 MB); verified to load and interpolate frames |
+| 16 | RIFE | ✅ real | Official Practical-RIFE v4.22 architecture and weights (MIT, 37 MB archive, hash-checked); middle frame 48 dB vs 17 dB for a plain blend |
 | 17 | Scratch Removal | ✅ real | Arch vendored (S-Lab 1.0 NC, sczhou/ProPainter); weights from GitHub releases v0.1.0 (HF repo_type was wrong — `space`, not `model`) |
-| 18 | HDRTVDM | ✅ real | Arch (TriSegNet) vendored (MPL 2.0, AndreGuo/HDRTVDM); official weights downloaded from GitHub raw (`params.pth`, 50 MB); verified to load and convert SDR frames |
+| 18 | HDRTVDM | ✅ real | Arch (TriSegNet) vendored (MPL 2.0, AndreGuo/HDRTVDM); official `params.pth` (2 MB) from GitHub |
 | 19 | Video Stabilization | ⚠️ fallback | OpenCV optical-flow stabilization (classical) |
 | 20 | GaVS | ⚠️ fallback | Upstream: huawei-bayerlab/GaVS, not integrated; OpenCV fallback is used |
 | 21 | AI Deinterlace | ❌ needs work | Referenced source could not be verified; use YADIF |
@@ -90,7 +90,8 @@ document.addEventListener('DOMContentLoaded', () => {
 ❌ GPU only — upstream needs CUDA-only kernels or very large VRAM; not implemented here.
 ❌ unavailable — no public code or weights could be found.
 
-**11 of 25 models fully work today, 4 run through classical fallbacks, 10 are not usable yet.**
+**16 of 25 models work today, 3 run through classical fallbacks, 6 are not usable yet.**
+Every neural video model marked real runs a real-weight inference test; Demucs and VoiceFixer do not have one yet.
 The machine-readable version of this table, with the evidence for each entry, is `_STATUS` in
 [`restorax/models_catalog.py`](https://github.com/karailker/restorax/blob/main/restorax/models_catalog.py);
 `restorax download-models` prints it.
