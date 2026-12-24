@@ -113,6 +113,7 @@ class HDRTVDMRestorer(BaseRestorer):
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _model_inference(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        assert self._model is not None and self._device is not None
         t = (
             torch.from_numpy(frame)
             .float()

@@ -137,6 +137,7 @@ class Waifu2xRestorer(BaseRestorer):
         return self._process_full(frame, params)
 
     def _process_full(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        assert self._model is not None and self._device is not None
         t = (
             torch.from_numpy(frame)
             .float()

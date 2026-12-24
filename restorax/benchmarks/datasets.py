@@ -217,6 +217,7 @@ class BenchmarkDataset:
             encode_param = [int(cv2.IMWRITE_JPEG_QUALITY), quality]
             _, buf = cv2.imencode(".jpg", cv2.cvtColor(ref, cv2.COLOR_RGB2BGR), encode_param)
             degraded_bgr = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+            assert degraded_bgr is not None
             degraded = cv2.cvtColor(degraded_bgr, cv2.COLOR_BGR2RGB)
             pairs.append(FramePair(degraded=degraded, reference=ref, name=f"jpeg_q{quality}_{i}"))
         return pairs
@@ -306,7 +307,9 @@ class BenchmarkDataset:
             _, buf = cv2.imencode(
                 ".jpg", cv2.cvtColor(small, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 60]
             )
-            small = cv2.cvtColor(cv2.imdecode(buf, cv2.IMREAD_COLOR), cv2.COLOR_BGR2RGB)
+            decoded = cv2.imdecode(buf, cv2.IMREAD_COLOR)
+            assert decoded is not None
+            small = cv2.cvtColor(decoded, cv2.COLOR_BGR2RGB)
             # Upscale back for comparison-ready input
             degraded = cv2.resize(small, (self.width, self.height), interpolation=cv2.INTER_CUBIC)
             pairs.append(

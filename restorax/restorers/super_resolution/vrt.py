@@ -121,6 +121,7 @@ class VRTRestorer(BaseRestorer):
         mirrored frames (clamped for very short clips) and the padding is dropped
         from the output.
         """
+        assert self._model is not None and self._device is not None
         d = len(frames)
         d_pad = (-d) % _WINDOW_SIZE
         padded = frames + [frames[max(d - 1 - k, 0)] for k in range(d_pad)]

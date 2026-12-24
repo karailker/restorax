@@ -137,6 +137,7 @@ class CodeFormerPlusPlusRestorer(BaseRestorer):
                 .to(self._device)
             )
             with torch.inference_mode():
+                assert self._net is not None
                 out = self._net(t, w=fidelity, adain=True)[0]  # type: ignore[operator]
             # RestoreFormer works in [-1, 1]
             restored_rgb = (

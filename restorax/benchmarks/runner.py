@@ -63,7 +63,7 @@ class BenchmarkResult:
 @dataclass
 class BenchmarkSuite:
     results: list[BenchmarkResult]
-    baselines: dict[str, BaselineResult] = None  # type: ignore[assignment]
+    baselines: dict[str, BaselineResult] | None = None
 
     def to_json(self) -> str:
         data: dict[str, Any] = {"results": [r.to_dict() for r in self.results]}

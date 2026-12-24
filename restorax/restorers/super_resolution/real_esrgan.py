@@ -144,6 +144,7 @@ class RealESRGANx4Restorer(BaseRestorer):
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _process_full(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        assert self._model is not None and self._device is not None
         tensor = self._frame_to_tensor(frame)
         half = params.half_precision and self._device.type == "cuda"
         with torch.inference_mode(), torch.autocast("cuda", enabled=half):

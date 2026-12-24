@@ -190,6 +190,7 @@ class DicFaceRestorer(BaseRestorer):
             # repeat the first/last face at the ends of the window
             window = [min(max(pos + k, 0), len(found) - 1) for k in range(-half, half + 1)]
             with torch.inference_mode():
+                assert self._net is not None
                 out = self._net(faces[window], w=fidelity)[0]  # type: ignore[operator]
             results[i] = self._paste(frames[i], out[half])
         return results
