@@ -113,7 +113,9 @@ class ScratchRemovalRestorer(BaseRestorer):
         # Detect scratch masks via temporal incoherence
         masks = self._detect_scratches_temporal(frames)
 
-        return self._propainter_inpaint(frames, masks)
+        half = params.half_precision and torch.cuda.is_available()
+        with torch.autocast("cuda", enabled=half):  # ProPainter's --fp16
+            return self._propainter_inpaint(frames, masks)
 
     # ── Detection ─────────────────────────────────────────────────────────────
 
