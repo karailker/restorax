@@ -10,7 +10,7 @@ chunk_overlap: 4
 
 stages:
   # Stage 1 — Deinterlace: VHS is always interlaced (60i/50i)
-  - restorer: ai_deinterlace
+  - restorer: yadif_deinterlace
     scale: 1
     enabled: true
 
