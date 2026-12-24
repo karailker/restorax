@@ -1,0 +1,35 @@
+{
+  "schema_type": "dag",
+  "id": "restore-and-compare",
+  "name": "Restore and compare",
+  "nodes": [
+    { "id": "in", "name": "Input", "type": "video_input" },
+    {
+      "id": "sr",
+      "name": "Upscale",
+      "type": "restore",
+      "restorer_name": "real_esrgan",
+      "params_dict": { "tile_size": 512 }
+    },
+    {
+      "id": "par",
+      "name": "Compare",
+      "type": "parallel",
+      "branches": [
+        { "name": "gfpgan", "restorer_steps": [["gfpgan_v14", { "fidelity": 0.5 }]] },
+        { "name": "codeformer", "restorer_steps": [["codeformer", {}]] }
+      ]
+    },
+    { "id": "pick", "name": "Pick", "type": "merge", "strategy": "select", "select_index": 1 },
+    { "id": "out", "name": "Output", "type": "video_output" }
+  ],
+  "edges": [
+    { "source_node_id": "in", "source_port": "chunks", "target_node_id": "sr", "target_port": "chunks" },
+    { "source_node_id": "sr", "source_port": "chunks", "target_node_id": "par", "target_port": "chunks" },
+    { "source_node_id": "in", "source_port": "meta", "target_node_id": "par", "target_port": "meta" },
+    { "source_node_id": "par", "source_port": "branch_outputs", "target_node_id": "pick", "target_port": "branch_outputs" },
+    { "source_node_id": "par", "source_port": "meta", "target_node_id": "pick", "target_port": "meta" },
+    { "source_node_id": "pick", "source_port": "chunks", "target_node_id": "out", "target_port": "chunks" },
+    { "source_node_id": "pick", "source_port": "meta", "target_node_id": "out", "target_port": "meta" }
+  ]
+}
