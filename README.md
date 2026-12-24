@@ -7,7 +7,7 @@
 [![PyTorch](https://img.shields.io/badge/pytorch-2.3%2B-orange)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-RestoraX combines 25 restoration models (11 fully work today, 4 more run through classical fallbacks — see [Model status](#model-status)) plus an optional external DLSS 5 enhancer into a single, modular restoration pipeline with a **visual node-based pipeline builder**, REST API, and CLI — designed to be a competitive open-source alternative to Topaz Video AI and DaVinci Resolve Super Scale.
+RestoraX combines 25 restoration models (16 work today, 3 more run through classical fallbacks — see [Model status](#model-status)) plus an optional external DLSS 5 enhancer into a single, modular restoration pipeline with a **visual node-based pipeline builder**, REST API, and CLI — designed to be a competitive open-source alternative to Topaz Video AI and DaVinci Resolve Super Scale.
 
 Beyond linear presets, RestoraX ships a **Pipeline DAG Engine** (typed ports, parallel branches, merge strategies, retry policies, per-branch progress) and a **ComfyUI-style visual builder** — drag restorers onto a canvas, wire them into branching graphs, and run them with live progress.
 
@@ -107,6 +107,8 @@ Not every registered restorer ships working weights yet. This table is the sourc
 | **Needs work** (public weights/code exist, adapter unfinished) | AI Deinterlace |
 | **GPU only** (upstream needs CUDA-only kernels or very large VRAM; not implemented) | MambaIR, FlashVSR, SeedVR, Upscale-A-Video |
 | **Unavailable** (no public release found) | TDM |
+
+Every neural video model listed as ready runs a real-weight inference test (`real-weights.yml`); Demucs and VoiceFixer do not have one yet.
 
 The evidence behind each status lives in [`restorax/models_catalog.py`](restorax/models_catalog.py) and is printed by `restorax download-models`. Details and samples: [docs/samples.md](docs/samples.md).
 
@@ -251,7 +253,7 @@ Tears of Steel speech processed through VoiceFixer's neural speech model.
 | `classic_film` | Deinterlace → SR → colorize → face → interpolate | Pre-1970 film |
 | `classic_film_audio` | Same + Demucs + VoiceFixer audio | Film with degraded sound |
 | `anime_upscale` | 4× SR + 2× frame interpolation | Anime, animation |
-| `vhs_restoration` | Deinterlace → SR → stabilize → face → scratch removal | VHS, camcorder |
+| `vhs_restoration` | Deinterlace → scratch removal → SR → stabilize → face | VHS, camcorder |
 | `newsreel` | Scratch removal → SR → colorize | 1920s–1960s newsreel |
 
 ---
@@ -292,6 +294,11 @@ RESTORAX_REDIS_URL=redis://localhost:6379/0
 ```
 
 Model weights download automatically from HuggingFace Hub on first use.
+
+The API has no login by default. Set `RESTORAX_API_KEY` to require a key on every route except
+`/health`: API clients send it as the `X-API-Key` header, and the web UI asks for it once and
+keeps a cookie. The cookie only works when the UI and the API are on the same site (for example
+both on `localhost`, or on subdomains of one domain). Use HTTPS outside your own machine.
 
 Full reference: [docs/guides/configuration.md](docs/guides/configuration.md)
 

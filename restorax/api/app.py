@@ -7,6 +7,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
+from restorax.api import auth
 from restorax.api.middleware import RequestIDMiddleware, TimingMiddleware
 from restorax.api.routers import jobs, models, pipelines, ws
 from restorax.api.routers.health import router as health_router
@@ -39,6 +40,8 @@ def create_app() -> FastAPI:
     # ── Middleware ─────────────────────────────────────────────────────────────
     app.add_middleware(TimingMiddleware)
     app.add_middleware(RequestIDMiddleware)
+    # Before CORS, which must stay outermost: preflights and 401s need its headers.
+    app.add_middleware(auth.ApiKeyMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -49,6 +52,7 @@ def create_app() -> FastAPI:
 
     # ── Routers ───────────────────────────────────────────────────────────────
     app.include_router(health_router)
+    app.include_router(auth.router)
     app.include_router(jobs.router)
     app.include_router(models.router)
     app.include_router(pipelines.router)

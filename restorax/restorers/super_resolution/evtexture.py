@@ -31,6 +31,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -98,11 +99,8 @@ class EvTextureRestorer(BaseRestorer):
         # Simulate event data from inter-frame differences
         events = self._simulate_events(video)
 
-        if params.half_precision and self._device.type == "cuda":
-            video = video.half()
-            events = events.half()
-
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(video, events)  # type: ignore[operator]
 
         out = out.squeeze(0).float().clamp(0, 1)
@@ -146,7 +144,7 @@ class EvTextureRestorer(BaseRestorer):
                     raise RestorerLoadError(f"Cannot download EvTexture weights: {exc}") from exc
             model = EvTexture(scale=4)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            model.load_state_dict(ckpt.get("params", ckpt), strict=False)
+            load_state(model, ckpt.get("params", ckpt), name="EvTexture")
             return model.eval().to(device)
         except (ImportError, Exception) as exc:
             raise RestorerLoadError(f"EvTexture arch unavailable: {exc}") from exc

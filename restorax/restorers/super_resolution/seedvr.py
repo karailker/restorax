@@ -115,7 +115,7 @@ class SeedVRRestorer(BaseRestorer):
     def process_sequence(
         self, frames: list[np.ndarray], params: RestorerParams
     ) -> list[np.ndarray]:
-        assert self._device is not None
+        assert self._pipe is not None and self._device is not None
         steps = int(params.extra.get("num_inference_steps", _DEFAULT_STEPS))
         guidance = float(params.extra.get("guidance_scale", 7.5))
 

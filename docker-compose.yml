@@ -66,6 +66,7 @@ services:
       RESTORAX_DEVICE: cpu
       RESTORAX_MODEL_DIR: /app/models
       APP_ENV: development
+      RESTORAX_API_KEY: ${RESTORAX_API_KEY:-}
       LOG_LEVEL: INFO
     volumes:
       - app_data:/app/data

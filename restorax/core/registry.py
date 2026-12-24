@@ -2,13 +2,25 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
+from typing import Any, TypeVar
 
 import torch
 
 from restorax.core.exceptions import RestorerNotFoundError
 from restorax.core.restorer import BaseRestorer
 
+T = TypeVar("T")
+
 logger = logging.getLogger(__name__)
+
+
+def bare_instance(cls: type[T]) -> T:
+    """An instance of ``cls`` whose ``__init__`` has not run.
+
+    For reading ``name`` and ``capabilities`` without loading anything. Both must
+    stay pure properties: a bare instance has no state for them to read.
+    """
+    return object.__new__(cls)
 
 
 class ModelRegistry:
@@ -33,9 +45,7 @@ class ModelRegistry:
 
     def register(self, cls: type[BaseRestorer]) -> None:
         """Register a restorer class. The class must implement BaseRestorer."""
-        # Instantiate temporarily to read the name property
-        instance = object.__new__(cls)
-        name = cls.name.fget(instance)  # type: ignore[attr-defined]
+        name = bare_instance(cls).name
         self._catalog[name] = cls
         logger.debug("Registered restorer: %s", name)
 
@@ -81,9 +91,7 @@ class ModelRegistry:
         """Return capabilities of a registered restorer without loading it."""
         if name not in self._catalog:
             raise RestorerNotFoundError(name)
-        # Instantiate without loading to inspect capabilities
-        instance = object.__new__(self._catalog[name])
-        return self._catalog[name].capabilities.fget(instance)  # type: ignore[attr-defined]
+        return bare_instance(self._catalog[name]).capabilities
 
     # ── Cleanup ───────────────────────────────────────────────────────────────
 
@@ -95,7 +103,24 @@ class ModelRegistry:
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _evict_if_needed(self) -> None:
-        if len(self._loaded) >= self._max_loaded:
+        while self._loaded and len(self._loaded) >= self._max_loaded:
             evicted_name, evicted = self._loaded.popitem(last=False)
             logger.info("Evicting model '%s' from VRAM (LRU)", evicted_name)
             evicted.unload()
+
+
+def load_together(registry: Any, names: list[str], device: torch.device) -> list[Any]:
+    """Load every restorer a pipeline holds on to, evicting none of them.
+
+    The cache cap limits idle models; a pipeline with more stages than the cap
+    still needs all of its models at once.
+    """
+    cap = registry._max_loaded
+    registry._max_loaded = max(cap, len(set(names)))
+    try:
+        for name in names:  # keep what is already loaded away from the eviction end
+            if name in registry._loaded:
+                registry._loaded.move_to_end(name)
+        return [registry.get(name, device) for name in names]
+    finally:
+        registry._max_loaded = cap

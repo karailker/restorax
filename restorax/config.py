@@ -1,4 +1,4 @@
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     device: str = "cuda"
     model_dir: str = "./models"
     registry_max_loaded: int = 2
+
+    # API key for every route but /health. Empty leaves the API open.
+    api_key: SecretStr = SecretStr("")
 
     # App
     app_env: str = "development"

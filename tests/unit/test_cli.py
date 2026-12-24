@@ -1,7 +1,6 @@
 """Unit tests for the CLI commands (models, presets, benchmark sub-commands).
 
-The `run` command is exercised in integration tests since it requires video I/O.
-These tests cover the informational commands that need no GPU or real files.
+No GPU or real weights: `run` is exercised with a pass-through restorer on a tiny clip.
 """
 
 from __future__ import annotations
@@ -9,6 +8,8 @@ from __future__ import annotations
 from click.testing import CliRunner
 
 from restorax.cli import cli
+from restorax.config import settings
+from tests.conftest import IdentityRestorer
 
 
 def _runner() -> CliRunner:
@@ -114,3 +115,41 @@ class TestTopLevelHelp:
         assert "models" in result.output
         assert "presets" in result.output
         assert "benchmark" in result.output
+
+
+# ── restorax run ──────────────────────────────────────────────────────────────
+
+
+def test_run_loads_the_models_on_the_device_it_was_given(synthetic_video, tmp_path, monkeypatch):
+    """--device must beat RESTORAX_DEVICE (often set in .env), not just change the banner."""
+    loaded_on: list[str] = []
+
+    class _Recorder(IdentityRestorer):
+        _scale = 1  # the registry reads .name without running __init__
+
+        def load(self, device):
+            loaded_on.append(device.type)
+            super().load(device)
+
+    monkeypatch.setattr("restorax.api.routers.models._RESTORER_CLASSES", [_Recorder])
+    monkeypatch.setattr(settings, "device", "meta")  # stands in for a different .env value
+    preset = tmp_path / "preset.yaml"
+    preset.write_text("stages:\n  - restorer: identity_x1\n")
+
+    result = _runner().invoke(
+        cli,
+        [
+            "run",
+            "-i",
+            str(synthetic_video),
+            "-p",
+            str(preset),
+            "-o",
+            str(tmp_path / "out.mp4"),
+            "--device",
+            "cpu",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert loaded_on == ["cpu"]

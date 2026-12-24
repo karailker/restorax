@@ -38,6 +38,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -137,17 +138,14 @@ class DDColorRestorer(BaseRestorer):
         try:
             model = DDColor(**_model_kwargs(variant, config))
             state_dict = _load_state_dict(weight_path)
-            missing, unexpected = model.load_state_dict(state_dict, strict=False)
+            # Normalisation buffers are not in every checkpoint.
+            load_state(
+                model, state_dict, name=f"DDColor ({variant})", ignore_missing=("mean", "std")
+            )
+        except RestorerLoadError:
+            raise
         except Exception as exc:
             raise RestorerLoadError(f"Failed to load DDColor weights ({variant}): {exc}") from exc
-        # Normalisation buffers are not in every checkpoint; anything else missing is an error.
-        real_missing = [k for k in missing if k not in ("mean", "std")]
-        if real_missing or unexpected:
-            raise RestorerLoadError(
-                f"DDColor checkpoint does not match the architecture: "
-                f"{len(real_missing)} missing and {len(unexpected)} unexpected keys "
-                f"(e.g. {(real_missing or list(unexpected))[:3]})"
-            )
         ready: torch.nn.Module = model.to(device)
         return ready
 
@@ -185,8 +183,7 @@ def _load_state_dict(path: Path) -> dict[str, torch.Tensor]:
         if isinstance(ckpt, dict) and key in ckpt:
             ckpt = ckpt[key]
             break
-    state = ckpt
-    return state
+    return dict(ckpt)
 
 
 def _download_weights(variant: str) -> tuple[Path, dict[str, Any] | None]:
