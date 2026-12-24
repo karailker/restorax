@@ -17,6 +17,7 @@ import torch
 
 from restorax.audio.restorer import AudioRestorer, AudioRestorerParams
 from restorax.core.exceptions import RestorerNotFoundError
+from restorax.core.registry import bare_instance, load_together
 
 logger = logging.getLogger(__name__)
 
@@ -72,8 +73,7 @@ class AudioModelRegistry:
         self._max_loaded = max_loaded
 
     def register(self, cls: type[AudioRestorer]) -> None:
-        instance = object.__new__(cls)
-        name = cls.name.fget(instance)  # type: ignore[attr-defined]
+        name = bare_instance(cls).name
         self._catalog[name] = cls
         logger.debug("Registered audio restorer: %s", name)
 
@@ -85,7 +85,7 @@ class AudioModelRegistry:
             raise RestorerNotFoundError(
                 f"Audio restorer '{name}' not registered. Available: {sorted(self._catalog)}"
             )
-        if len(self._loaded) >= self._max_loaded:
+        while self._loaded and len(self._loaded) >= self._max_loaded:
             evicted_name, evicted = self._loaded.popitem(last=False)
             evicted.unload()
             logger.info("Evicted audio restorer '%s' (LRU)", evicted_name)
@@ -120,8 +120,8 @@ def load_audio_pipeline_from_config(
         return None
 
     stages: list[AudioStage] = []
-    for cfg in stages_cfg:
-        restorer = registry.get(cfg["restorer"], device)
+    restorers = load_together(registry, [cfg["restorer"] for cfg in stages_cfg], device)
+    for cfg, restorer in zip(stages_cfg, restorers, strict=True):
         params = AudioRestorerParams(
             sample_rate=cfg.get("sample_rate", 44100),
             extra=cfg.get("extra", {}),

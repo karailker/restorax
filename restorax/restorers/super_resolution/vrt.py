@@ -121,6 +121,7 @@ class VRTRestorer(BaseRestorer):
         mirrored frames (clamped for very short clips) and the padding is dropped
         from the output.
         """
+        assert self._model is not None and self._device is not None
         d = len(frames)
         d_pad = (-d) % _WINDOW_SIZE
         padded = frames + [frames[max(d - 1 - k, 0)] for k in range(d_pad)]
@@ -138,10 +139,8 @@ class VRTRestorer(BaseRestorer):
         if pad_h or pad_w:
             video = _pad_spatial(video, pad_h, pad_w)
 
-        if params.half_precision and self._device.type == "cuda":
-            video = video.half()
-
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(video)  # 1 T C H W
 
         scale = self.capabilities.scale_factor

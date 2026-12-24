@@ -13,27 +13,21 @@ Usage:
 import json
 import sys
 import time
-import types
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
-# basicsr imports torchvision.transforms.functional_tensor which was removed
-# in newer torchvision; patch before any restorax imports.
-_ft = types.ModuleType("torchvision.transforms.functional_tensor")
-from torchvision.transforms.functional import rgb_to_grayscale  # noqa: E402
-
-_ft.rgb_to_grayscale = rgb_to_grayscale
-sys.modules["torchvision.transforms.functional_tensor"] = _ft
-
+# basicsr needs the torchvision alias installed by restorax.restorers.
 import contextlib
 
 import cv2
 import numpy as np
 import soundfile as sf
 import torch
+
+import restorax.restorers  # noqa: E402, F401
 
 SAMPLES = REPO / "samples"
 OUT = REPO / "docs/assets/restorations"

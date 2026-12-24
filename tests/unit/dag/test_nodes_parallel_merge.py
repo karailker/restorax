@@ -7,6 +7,7 @@ import numpy as np
 
 from restorax.dag.nodes.merge import MergeNode
 from restorax.dag.nodes.parallel import BranchConfig
+from tests.conftest import RED_RGB, BGRSpyRestorer
 
 
 def test_merge_node_blend_averages_frames():
@@ -104,3 +105,19 @@ def test_parallel_node_survives_preview_write_failure(tmp_path):
     result = asyncio.run(node.execute(ctx, {"chunks": [[frame]], "meta": None}))
     assert result.outputs["branch_outputs"]
     assert result.metadata["branches"][0]["preview_path"] is None
+
+
+def test_parallel_node_hands_a_bgr_restorer_bgr_frames_and_returns_rgb(tmp_path):
+    from restorax.dag.nodes.parallel import ParallelNode
+
+    restorer = BGRSpyRestorer()
+    ctx = _parallel_ctx(tmp_path)
+    ctx.registry.get.return_value = restorer
+    node = ParallelNode(
+        id="par", name="P", branches=[BranchConfig(name="face", restorer_steps=[("gfpgan", {})])]
+    )
+
+    result = asyncio.run(node.execute(ctx, {"chunks": [[RED_RGB]], "meta": {}}))
+
+    assert restorer.seen == [[0, 0, 255]]
+    assert np.array_equal(result.outputs["branch_outputs"][0][0][0], RED_RGB)

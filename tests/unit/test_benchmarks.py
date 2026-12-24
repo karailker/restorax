@@ -8,10 +8,10 @@ import numpy as np
 import pytest
 import torch
 
-from restorax.benchmarks.datasets import BenchmarkDataset
+from restorax.benchmarks.datasets import BenchmarkDataset, FramePair
 from restorax.benchmarks.runner import BenchmarkResult, BenchmarkRunner, BenchmarkSuite
 from restorax.benchmarks.vram_monitor import VRAMMonitor
-from tests.conftest import IdentityRestorer
+from tests.conftest import RED_RGB, BGRSpyRestorer, IdentityRestorer
 
 # ── BenchmarkDataset ──────────────────────────────────────────────────────────
 
@@ -224,3 +224,12 @@ class TestVRAMMonitor:
             pass
         assert m2.peak_mb >= 0.0
         assert m1.peak_mb >= 0.0
+
+
+def test_benchmark_hands_a_bgr_restorer_bgr_frames_and_scores_rgb():
+    restorer = BGRSpyRestorer()
+
+    result = BenchmarkRunner().run(restorer, [FramePair(RED_RGB, RED_RGB, "red")])
+
+    assert restorer.seen == [[0, 0, 255]]
+    assert result.ssim_mean > 0.999  # the output was compared in RGB, like the reference

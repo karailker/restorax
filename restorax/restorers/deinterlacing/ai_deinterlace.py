@@ -172,8 +172,9 @@ class AIDeinterlaceRestorer(BaseRestorer):
                 for i in range(len(frames)):
                     p = tmpdir_p / f"out_{i + 1:04d}.png"
                     if p.exists():
-                        bgr = cv2.imread(str(p))
-                        output.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
+                        result_bgr = cv2.imread(str(p))
+                        assert result_bgr is not None, f"unreadable frame {p.name}"
+                        output.append(cv2.cvtColor(result_bgr, cv2.COLOR_BGR2RGB))
                     else:
                         output.append(frames[i])
                 return output

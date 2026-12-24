@@ -35,3 +35,17 @@ def test_no_silent_stubs():
         "(RestorerLoadError/RuntimeError), not fall back to passthrough:\n"
         + "\n".join(f"  {rel}: {name}" for rel, name in found)
     )
+
+
+def test_adapters_never_load_weights_non_strictly():
+    """strict=False hides checkpoint mismatches (RIFE ran on random weights that way).
+
+    Adapters must use restorax.utils.weights.load_state, which raises on missing keys.
+    """
+    offenders = [
+        py_file.relative_to(_RESTORERS_DIR).as_posix()
+        for py_file in _RESTORERS_DIR.rglob("*.py")
+        if "arch" not in py_file.relative_to(_RESTORERS_DIR).as_posix()
+        and "strict=False" in py_file.read_text()
+    ]
+    assert not offenders, f"strict=False in adapters: {offenders}"

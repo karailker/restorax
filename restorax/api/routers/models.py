@@ -9,6 +9,7 @@ from fastapi import APIRouter
 
 from restorax.api.schemas.model import ModelListResponse, ParamSpecSchema, RestorerInfo
 from restorax.audio.restorer import AudioRestorerCapabilities
+from restorax.core.registry import bare_instance
 from restorax.core.restorer import RestorerCapabilities
 from restorax.restorers.artifact_removal.scratch_removal import ScratchRemovalRestorer
 from restorax.restorers.audio.demucs import DemucsRestorer
@@ -74,17 +75,15 @@ _RESTORER_CLASSES: list[Any] = [
 async def list_models() -> ModelListResponse:
     restorers = []
     for cls in _RESTORER_CLASSES:
-        instance = object.__new__(
-            cls
-        )  # FRAGILE: assumes capabilities is a pure property with no instance state
-        caps = cls.capabilities.fget(instance)  # type: ignore[attr-defined]
+        instance = bare_instance(cls)
+        caps = instance.capabilities
         param_schema = [ParamSpecSchema(**asdict(spec)) for spec in cls.PARAM_SCHEMA]
 
         if isinstance(caps, RestorerCapabilities):
             # Video restorer (color space aware)
             restorers.append(
                 RestorerInfo(
-                    name=cls.name.fget(instance),  # type: ignore[attr-defined]
+                    name=instance.name,
                     kind="video",
                     category=caps.category.value,
                     input_color_space=caps.input_color_space,
@@ -101,7 +100,7 @@ async def list_models() -> ModelListResponse:
             # Audio restorer (sample rate aware)
             restorers.append(
                 RestorerInfo(
-                    name=cls.name.fget(instance),  # type: ignore[attr-defined]
+                    name=instance.name,
                     kind="audio",
                     category=caps.category.value,
                     min_ram_gb=caps.min_ram_gb,

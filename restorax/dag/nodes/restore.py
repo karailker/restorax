@@ -34,22 +34,18 @@ class RestoreNode(Node):
         return [Port("chunks", list)]
 
     async def execute(self, ctx: ExecutionContext, inputs: dict[str, Any]) -> NodeResult:
+        from restorax.core.pipeline import process_rgb
         from restorax.core.restorer import RestorerParams
 
         chunks: list[list[np.ndarray]] = inputs["chunks"]
         restorer = ctx.registry.get(self.restorer_name, ctx.device)
         params = RestorerParams(**self.params_dict)
-        caps = restorer.capabilities
 
         out_chunks: list[list[np.ndarray]] = []
         total = max(len(chunks), 1)
 
         for i, chunk in enumerate(chunks):
-            if caps.requires_temporal:
-                processed = restorer.process_sequence(chunk, params)
-            else:
-                processed = [restorer.process_frame(f, params) for f in chunk]
-            out_chunks.append(processed)
+            out_chunks.append(process_rgb(restorer, chunk, params))
             ctx.progress_emitter.emit(self.id, (i + 1) / total)
 
         return NodeResult(outputs={"chunks": out_chunks})
