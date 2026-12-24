@@ -250,7 +250,9 @@ _STATUS: dict[str, tuple[Status, str]] = {
     ),
     "mamba_ir": (
         "gpu_only",
-        "Needs the mamba-ssm CUDA kernels (no CPU path); the architecture is not vendored.",
+        "Needs the mamba-ssm CUDA kernels (no CPU path). Upstream publishes wheels up to "
+        "torch 2.10; newer torch means compiling them. Verified on an RTX 3080 with torch "
+        "2.10, not in CI.",
     ),
     "flashvsr": (
         "gpu_only",

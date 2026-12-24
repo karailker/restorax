@@ -62,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
 | 2 | BasicVSR++ | ✅ real | BasicSR architecture with the official OpenMMLab REDS4 checkpoint (28 MB); beats bicubic in the real-weight test |
 | 3 | Upscale-A-Video | ❌ GPU only | Diffusion model (NTU S-Lab License 1.0, non-commercial); only an adapter shim exists, the real pipeline is not ported |
 | 4 | VRT | ✅ real | Arch vendored (CC BY-NC 4.0); official `001_VRT_videosr_bi_REDS_6frames.pth` (166 MB) downloads from the project's GitHub release; verified on CPU, +2.8 to +5.8 dB over bicubic |
-| 5 | MambaIR | ❌ GPU only | Needs the `mamba-ssm` CUDA kernels (no CPU path); architecture not vendored |
+| 5 | MambaIR | ⚙️ GPU only, extra install | Official classic ×4 checkpoint (83 MB, Apache-2.0); about 8 s per 720×576 frame on an RTX 3080. [Setup](#mambair-setup). Not covered by CI |
 | 6 | TDM | ❌ unavailable | No public code or weights found for a video-SR model by this name |
 | 7 | SeedVR | ❌ GPU only | Official SeedVR/SeedVR2 weights exist on Hugging Face but need >= 24 GB VRAM; adapter not implemented |
 | 8 | Waifu2x | ✅ real | Arch vendored (`UpConv_7`, GPLv3, yu45020/Waifu2x); weights downloaded+extracted from upstream 7z via `py7zr` (`restorax[waifu2x]`) |
@@ -198,3 +198,27 @@ Speech track through RNNoise lightweight noise gate.
 >
 > Models marked ❌ can be unblocked by installing the noted dependency group and re-running.
 > The slider and audio links require the MkDocs site (`mkdocs serve`); GitHub renders static images only.
+
+---
+
+## MambaIR setup
+
+MambaIR needs the CUDA kernels from `mamba-ssm`. Upstream publishes wheels for torch up to 2.10
+([mamba-ssm](https://github.com/state-spaces/mamba/releases),
+[causal-conv1d](https://github.com/Dao-AILab/causal-conv1d/releases)). For a newer torch you have
+to compile both with the CUDA toolkit (`nvcc`) installed.
+
+The combination tested on an RTX 3080 (Python 3.11, CUDA 13.0), in its own environment:
+
+```bash
+pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu130
+pip install -e ".[dev]" scikit-image
+pip install torch==2.10.0 torchvision==0.25.0 timm einops transformers  # keeps torch pinned
+# download the two cp311 cu13torch2.10cxx11abiTRUE wheels from the release pages above
+pip install --no-deps ./causal_conv1d-*.whl ./mamba_ssm-*.whl
+pytest tests/integration/test_gpu_half_precision.py -k mamba
+```
+
+The first frame takes about half a minute while `torch.compile` runs. Frames above 512×384 are
+tiled automatically.
+

@@ -17,6 +17,7 @@ _CASES = {
     "basicvsr_pp": ("basicvsr_pp", "BasicVSRPlusPlusRestorer", 4),
     "vrt": ("vrt", "VRTRestorer", 4),
     "evtexture": ("evtexture", "EvTextureRestorer", 4),
+    "mamba_ir": ("mamba_ir", "MambaIRRestorer", 4),
 }
 
 
@@ -28,6 +29,9 @@ _CASES = {
 def test_half_precision_on_cuda(name: str) -> None:
     from restorax.core.restorer import RestorerParams
 
+    if name == "mamba_ir":
+        # CUDA kernels without a CPU build; see the model's note in models_catalog.py
+        pytest.importorskip("mamba_ssm", exc_type=ImportError)
     module, cls, scale = _CASES[name]
     restorer = getattr(
         importlib.import_module(f"restorax.restorers.super_resolution.{module}"), cls
@@ -134,3 +138,35 @@ def test_scratch_removal_fits_a_pal_chunk_on_a_10gb_gpu() -> None:
         restorer.unload()
 
     assert len(out) == 20 and out[0].shape == (576, 720, 3)
+
+
+@pytest.mark.gpu
+@_needs_10gb
+@pytest.mark.requires_weights("mamba_ir")
+def test_mamba_ir_upscales_a_pal_frame_with_default_params() -> None:
+    """Better than bicubic, on a frame too large to run in one piece on 10 GB."""
+    pytest.importorskip("mamba_ssm", exc_type=ImportError)
+    data = pytest.importorskip("skimage.data")
+    transform = pytest.importorskip("skimage.transform")
+    from restorax.core.restorer import RestorerParams
+    from restorax.restorers.super_resolution.mamba_ir import MambaIRRestorer
+
+    def resize(image: np.ndarray, width: int, height: int) -> np.ndarray:
+        out = transform.resize(image, (height, width), order=3, anti_aliasing=True)
+        return np.ascontiguousarray((out * 255).clip(0, 255).astype(np.uint8))
+
+    def error(a: np.ndarray, b: np.ndarray) -> float:
+        return float(np.mean((a.astype(np.float32) - b.astype(np.float32)) ** 2))
+
+    truth = resize(data.astronaut(), 2880, 2304)
+    low = resize(truth, 720, 576)
+    restorer = MambaIRRestorer()
+
+    restorer.load(torch.device("cuda"))
+    try:
+        out = restorer.process_frame(low, RestorerParams())
+    finally:
+        restorer.unload()
+
+    assert out.shape == truth.shape
+    assert error(out, truth) < error(resize(low, 2880, 2304), truth)

@@ -5,10 +5,11 @@ from __future__ import annotations
 import builtins
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 
 from restorax.core.exceptions import RestorerLoadError
-from restorax.core.restorer import RestorerCategory
+from restorax.core.restorer import RestorerCategory, RestorerParams
 from restorax.restorers.super_resolution.mamba_ir import MambaIRRestorer
 
 torch = pytest.importorskip("torch")
@@ -72,3 +73,30 @@ class TestMambaIRBuildModelRaisesWhenMambaSsmAbsent:
         with patch("builtins.__import__", side_effect=mock_import):
             with pytest.raises(RestorerLoadError, match="MambaIR unavailable"):
                 MambaIRRestorer._build_model(device)
+
+
+class _Upscaler(torch.nn.Module):
+    """Stands in for the network and records the size of every input it gets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[tuple[int, int]] = []
+
+    def forward(self, x):
+        self.seen.append((x.shape[-1], x.shape[-2]))
+        return torch.nn.functional.interpolate(x, scale_factor=4)
+
+
+@pytest.mark.parametrize(
+    ("width", "height", "largest_input"),
+    [(320, 240, (320, 240)), (720, 576, (256, 256))],
+    ids=["small frame goes in whole", "PAL frame is tiled"],
+)
+def test_default_params_keep_the_model_input_within_10gb(width, height, largest_input):
+    restorer = MambaIRRestorer()
+    restorer._model, restorer._device = _Upscaler(), torch.device("cpu")
+
+    out = restorer.process_frame(np.zeros((height, width, 3), np.uint8), RestorerParams())
+
+    assert out.shape == (height * 4, width * 4, 3)
+    assert max(restorer._model.seen) == largest_input
