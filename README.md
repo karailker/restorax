@@ -7,7 +7,7 @@
 [![PyTorch](https://img.shields.io/badge/pytorch-2.3%2B-orange)](pyproject.toml)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-RestoraX combines 25 restoration models (11 fully work today, 4 more run through classical fallbacks — see [Model status](#model-status)) plus an optional external DLSS 5 enhancer into a single, modular restoration pipeline with a **visual node-based pipeline builder**, REST API, and CLI — designed to be a competitive open-source alternative to Topaz Video AI and DaVinci Resolve Super Scale.
+RestoraX combines 25 restoration models (16 work today, 3 more run through classical fallbacks — see [Model status](#model-status)) plus an optional external DLSS 5 enhancer into a single, modular restoration pipeline with a **visual node-based pipeline builder**, REST API, and CLI — designed to be a competitive open-source alternative to Topaz Video AI and DaVinci Resolve Super Scale.
 
 Beyond linear presets, RestoraX ships a **Pipeline DAG Engine** (typed ports, parallel branches, merge strategies, retry policies, per-branch progress) and a **ComfyUI-style visual builder** — drag restorers onto a canvas, wire them into branching graphs, and run them with live progress.
 
@@ -105,8 +105,11 @@ Not every registered restorer ships working weights yet. This table is the sourc
 | **Ready** (real output, real weights) | Real-ESRGAN, VRT, DDColor, Waifu2x, EvTexture, CodeFormer, GFPGAN, ProPainter (scratch removal), YADIF, Demucs, VoiceFixer, HDRTVDM, RIFE, DicFace, BasicVSR++, CodeFormer++ (RestoreFormer) |
 | **Classical fallback** (no neural weights wired) | Video Stabilization, GaVS, RNNoise |
 | **Needs work** (public weights/code exist, adapter unfinished) | AI Deinterlace |
-| **GPU only** (upstream needs CUDA-only kernels or very large VRAM; not implemented) | MambaIR, FlashVSR, SeedVR, Upscale-A-Video |
+| **GPU only, extra install** (works, but checked on one GPU rather than in CI) | MambaIR ([setup](docs/samples.md#mambair-setup)) |
+| **GPU only** (upstream needs CUDA-only kernels or very large VRAM; not implemented) | FlashVSR, SeedVR, Upscale-A-Video |
 | **Unavailable** (no public release found) | TDM |
+
+Every neural video model listed as ready runs a real-weight inference test (`real-weights.yml`); Demucs and VoiceFixer do not have one yet.
 
 The evidence behind each status lives in [`restorax/models_catalog.py`](restorax/models_catalog.py) and is printed by `restorax download-models`. Details and samples: [docs/samples.md](docs/samples.md).
 
@@ -131,6 +134,8 @@ Parameters: `style` (0/1/2) and `strength` (0–2). Frames are round-tripped thr
 ## Benchmark Results
 
 > † Not usable yet (see [Model status](#model-status)): the figures for these rows are literature or placeholder values, not RestoraX measurements.
+>
+> ‡ Speed and VRAM measured on an RTX 3080 with a 720×576 input; the quality figures are literature values.
 >
 > **Caveat:** the numbers below are *indicative* targets taken from the cited papers and stub-model CPU timings, **not** measurements of RestoraX with real weights for models marked as needing weights above. Reproduce with `scripts/run_benchmarks.py`.
 
@@ -162,7 +167,7 @@ Test images: Lena/Cameraman/Baboon/Urban reproductions (public-domain equivalent
 | `waifu2x_x2` (2×) | Nagadomi 2014 | 29.0 | 0.830 | 0.115 | ~80 | 1 GB |
 | `real_esrgan_x4plus` | Wang et al. ICCVW 2021 | 28.4 | 0.821 | 0.123 | ~12 | 4 GB |
 | `flashvsr_x4`† | — 2024 | 28.8 | 0.827 | 0.119 | ~40 | 2 GB |
-| `mamba_ir_x4`† | Guo et al. ECCV 2024 | 29.1 | 0.835 | 0.118 | ~18 | 3 GB |
+| `mamba_ir_x4`‡ | Guo et al. ECCV 2024 | 29.1 | 0.835 | 0.118 | ~0.15 | 2.2 GB |
 | `evtexture_x4` | Kai et al. ICML 2024 | 29.6 | 0.843 | 0.112 | ~8 | 6 GB |
 | `basicvsr_pp_x4`† | Chan et al. CVPR 2022 | 30.2 | 0.851 | 0.109 | ~3 | 8 GB |
 | `vrt_x4` | Liang et al. TIP 2024 | 30.8 | 0.858 | 0.105 | ~1.4 | 8 GB |
@@ -251,7 +256,7 @@ Tears of Steel speech processed through VoiceFixer's neural speech model.
 | `classic_film` | Deinterlace → SR → colorize → face → interpolate | Pre-1970 film |
 | `classic_film_audio` | Same + Demucs + VoiceFixer audio | Film with degraded sound |
 | `anime_upscale` | 4× SR + 2× frame interpolation | Anime, animation |
-| `vhs_restoration` | Deinterlace → SR → stabilize → face → scratch removal | VHS, camcorder |
+| `vhs_restoration` | Deinterlace → scratch removal → SR → stabilize → face | VHS, camcorder |
 | `newsreel` | Scratch removal → SR → colorize | 1920s–1960s newsreel |
 
 ---
@@ -292,6 +297,11 @@ RESTORAX_REDIS_URL=redis://localhost:6379/0
 ```
 
 Model weights download automatically from HuggingFace Hub on first use.
+
+The API has no login by default. Set `RESTORAX_API_KEY` to require a key on every route except
+`/health`: API clients send it as the `X-API-Key` header, and the web UI asks for it once and
+keeps a cookie. The cookie only works when the UI and the API are on the same site (for example
+both on `localhost`, or on subdomains of one domain). Use HTTPS outside your own machine.
 
 Full reference: [docs/guides/configuration.md](docs/guides/configuration.md)
 

@@ -20,6 +20,7 @@ from restorax.dag.serializer import DAGSerializer
 def _make_ctx(tmp_path: Path) -> ExecutionContext:
     caps = MagicMock()
     caps.requires_temporal = False
+    caps.input_color_space = caps.output_color_space = "rgb"
     restorer = MagicMock()
     restorer.capabilities = caps
     restorer.process_frame.side_effect = lambda frame, params: frame  # identity

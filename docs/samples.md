@@ -59,23 +59,23 @@ document.addEventListener('DOMContentLoaded', () => {
 | # | Model | Status | Notes |
 |---|-------|--------|-------|
 | 1 | RealESRGAN x4plus | ✅ real | Weights: `models/real_esrgan/` |
-| 2 | BasicVSR++ | ✅ real | Architecture vendored in BasicSR; official REDS weights wired from `maybleMyers/interpolate` (`BasicVSR_PlusPlus_REDS4.pth`, 20 MB) |
+| 2 | BasicVSR++ | ✅ real | BasicSR architecture with the official OpenMMLab REDS4 checkpoint (28 MB); beats bicubic in the real-weight test |
 | 3 | Upscale-A-Video | ❌ GPU only | Diffusion model (NTU S-Lab License 1.0, non-commercial); only an adapter shim exists, the real pipeline is not ported |
 | 4 | VRT | ✅ real | Arch vendored (CC BY-NC 4.0); official `001_VRT_videosr_bi_REDS_6frames.pth` (166 MB) downloads from the project's GitHub release; verified on CPU, +2.8 to +5.8 dB over bicubic |
-| 5 | MambaIR | ❌ GPU only | Needs the `mamba-ssm` CUDA kernels (no CPU path); architecture not vendored |
+| 5 | MambaIR | ⚙️ GPU only, extra install | Official classic ×4 checkpoint (83 MB, Apache-2.0); about 8 s per 720×576 frame on an RTX 3080. [Setup](#mambair-setup). Not covered by CI |
 | 6 | TDM | ❌ unavailable | No public code or weights found for a video-SR model by this name |
 | 7 | SeedVR | ❌ GPU only | Official SeedVR/SeedVR2 weights exist on Hugging Face but need >= 24 GB VRAM; adapter not implemented |
 | 8 | Waifu2x | ✅ real | Arch vendored (`UpConv_7`, GPLv3, yu45020/Waifu2x); weights downloaded+extracted from upstream 7z via `py7zr` (`restorax[waifu2x]`) |
 | 9 | FlashVSR | ❌ GPU only | Upstream (OpenImagingLab/FlashVSR, Apache-2.0) is a diffusion model needing Block-Sparse Attention on CUDA; the earlier \"lightweight recurrent\" description was inaccurate |
 | 10 | EvTexture | ✅ real | Arch vendored (Apache-2.0, DachunKai/EvTexture); weights from GitHub releases (`EvTexture_REDS_BIx4.pth`), HF repo was dead |
 | 11 | CodeFormer | ✅ real | Arch vendored from sczhou/CodeFormer; weights auto-downloaded |
-| 12 | CodeFormer++ | ✅ real | No official CodeFormer++ release; runs the vendored RestoreFormer arch (Apache-2.0) with GFPGAN's `RestoreFormer.pth` (277 MB) as a robust substitution; loading verified |
-| 13 | GFPGAN | ✅ real | Fixed dead HF repo → `nlightcho/gfpgan_v14` |
-| 14 | DicFace | ✅ real | Arch vendored (NTU S-Lab 1.0 NC); official weights at `fudan-generative-ai/DicFace_model` (`CodeFormer/bfr_100k.pth`, 887 MB); adapter and checkpoint loading verified |
+| 12 | CodeFormer++ | ✅ real | No official CodeFormer++ release; runs the vendored RestoreFormer arch (Apache-2.0) with GFPGAN's `RestoreFormer.pth` (277 MB) as a substitute |
+| 13 | GFPGAN | ✅ real | Official `GFPGANv1.4.pth` from the TencentARC/GFPGAN GitHub release |
+| 14 | DicFace | ✅ real | Arch vendored (NTU S-Lab 1.0 NC); official weights at `fudan-generative-ai/DicFace_model` (887 MB); restores the largest face of each frame from a 5-frame clip |
 | 15 | DDColor | ✅ real | Architecture vendored (Apache-2.0, piddnad/DDColor); official `piddnad/ddcolor_modelscope` weights (`pytorch_model.bin`, 912 MB) verified in CI on CPU; frame-by-frame, colors can flicker in video |
-| 16 | RIFE | ✅ real | Architecture (IFNet) vendored and official weights wired from `AlexWortega/RIFE` (`flownet.pkl`, 12 MB); verified to load and interpolate frames |
+| 16 | RIFE | ✅ real | Official Practical-RIFE v4.22 architecture and weights (MIT, 37 MB archive, hash-checked); middle frame 48 dB vs 17 dB for a plain blend |
 | 17 | Scratch Removal | ✅ real | Arch vendored (S-Lab 1.0 NC, sczhou/ProPainter); weights from GitHub releases v0.1.0 (HF repo_type was wrong — `space`, not `model`) |
-| 18 | HDRTVDM | ✅ real | Arch (TriSegNet) vendored (MPL 2.0, AndreGuo/HDRTVDM); official weights downloaded from GitHub raw (`params.pth`, 50 MB); verified to load and convert SDR frames |
+| 18 | HDRTVDM | ✅ real | Arch (TriSegNet) vendored (MPL 2.0, AndreGuo/HDRTVDM); official `params.pth` (2 MB) from GitHub |
 | 19 | Video Stabilization | ⚠️ fallback | OpenCV optical-flow stabilization (classical) |
 | 20 | GaVS | ⚠️ fallback | Upstream: huawei-bayerlab/GaVS, not integrated; OpenCV fallback is used |
 | 21 | AI Deinterlace | ❌ needs work | Referenced source could not be verified; use YADIF |
@@ -90,7 +90,8 @@ document.addEventListener('DOMContentLoaded', () => {
 ❌ GPU only — upstream needs CUDA-only kernels or very large VRAM; not implemented here.
 ❌ unavailable — no public code or weights could be found.
 
-**11 of 25 models fully work today, 4 run through classical fallbacks, 10 are not usable yet.**
+**16 of 25 models work today, 3 run through classical fallbacks, 6 are not usable yet.**
+Every neural video model marked real runs a real-weight inference test; Demucs and VoiceFixer do not have one yet.
 The machine-readable version of this table, with the evidence for each entry, is `_STATUS` in
 [`restorax/models_catalog.py`](https://github.com/karailker/restorax/blob/main/restorax/models_catalog.py);
 `restorax download-models` prints it.
@@ -197,3 +198,27 @@ Speech track through RNNoise lightweight noise gate.
 >
 > Models marked ❌ can be unblocked by installing the noted dependency group and re-running.
 > The slider and audio links require the MkDocs site (`mkdocs serve`); GitHub renders static images only.
+
+---
+
+## MambaIR setup
+
+MambaIR needs the CUDA kernels from `mamba-ssm`. Upstream publishes wheels for torch up to 2.10
+([mamba-ssm](https://github.com/state-spaces/mamba/releases),
+[causal-conv1d](https://github.com/Dao-AILab/causal-conv1d/releases)). For a newer torch you have
+to compile both with the CUDA toolkit (`nvcc`) installed.
+
+The combination tested on an RTX 3080 (Python 3.11, CUDA 13.0), in its own environment:
+
+```bash
+pip install torch==2.10.0 torchvision==0.25.0 --index-url https://download.pytorch.org/whl/cu130
+pip install -e ".[dev]" scikit-image
+pip install torch==2.10.0 torchvision==0.25.0 timm einops transformers  # keeps torch pinned
+# download the two cp311 cu13torch2.10cxx11abiTRUE wheels from the release pages above
+pip install --no-deps ./causal_conv1d-*.whl ./mamba_ssm-*.whl
+pytest tests/integration/test_gpu_half_precision.py -k mamba
+```
+
+The first frame takes about half a minute while `torch.compile` runs. Frames above 512×384 are
+tiled automatically.
+

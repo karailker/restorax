@@ -1,30 +1,34 @@
-# Vendored from hzwer/Practical-RIFE (MIT License)
-# https://github.com/hzwer/Practical-RIFE/blob/main/model/IFNet_HDv3.py
+# Vendored verbatim from Practical-RIFE v4.22 (MIT, Copyright (c) 2021 hzwer):
+# train_log/IFNet_HDv3.py inside the official RIFE_v4.22.zip release
+# (sha256 466dfd5f310c5c32ed12904d0e22bfc2f793f17e41808353d4378bbe2c60cb9c).
+# https://github.com/hzwer/Practical-RIFE
+# Only change: the warp import is package-relative.
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from .warplayer import warp
+# from train_log.refine import *
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
 def conv(in_planes, out_planes, kernel_size=3, stride=1, padding=1, dilation=1):
     return nn.Sequential(
         nn.Conv2d(in_planes, out_planes, kernel_size=kernel_size, stride=stride,
-                  padding=padding, dilation=dilation, bias=True),
-        nn.PReLU(out_planes)
+                  padding=padding, dilation=dilation, bias=True),        
+        nn.LeakyReLU(0.2, True)
     )
-
 
 def conv_bn(in_planes, out_planes, kernel_size=3, stride=1, padding=1, dilation=1):
     return nn.Sequential(
         nn.Conv2d(in_planes, out_planes, kernel_size=kernel_size, stride=stride,
                   padding=padding, dilation=dilation, bias=False),
         nn.BatchNorm2d(out_planes),
-        nn.PReLU(out_planes)
+        nn.LeakyReLU(0.2, True)
     )
-
-
+    
 class Head(nn.Module):
     def __init__(self):
-        super().__init__()
+        super(Head, self).__init__()
         self.cnn0 = nn.Conv2d(3, 32, 3, 2, 1)
         self.cnn1 = nn.Conv2d(32, 32, 3, 1, 1)
         self.cnn2 = nn.Conv2d(32, 32, 3, 1, 1)
@@ -33,46 +37,53 @@ class Head(nn.Module):
 
     def forward(self, x, feat=False):
         x0 = self.cnn0(x)
-        x1 = self.relu(self.cnn1(x0))
-        x2 = self.relu(self.cnn2(x1))
-        x3 = self.cnn3(x2)
+        x = self.relu(x0)
+        x1 = self.cnn1(x)
+        x = self.relu(x1)
+        x2 = self.cnn2(x)
+        x = self.relu(x2)
+        x3 = self.cnn3(x)
         if feat:
-            return x3, x0
+            return [x0, x1, x2, x3]
         return x3
-
 
 class ResConv(nn.Module):
     def __init__(self, c, dilation=1):
-        super().__init__()
-        self.conv = nn.Conv2d(c, c, 3, 1, dilation, dilation=dilation, groups=1)
+        super(ResConv, self).__init__()
+        self.conv = nn.Conv2d(c, c, 3, 1, dilation, dilation=dilation, groups=1\
+)
         self.beta = nn.Parameter(torch.ones((1, c, 1, 1)), requires_grad=True)
         self.relu = nn.LeakyReLU(0.2, True)
 
     def forward(self, x):
         return self.relu(self.conv(x) * self.beta + x)
 
-
 class IFBlock(nn.Module):
     def __init__(self, in_planes, c=64):
-        super().__init__()
+        super(IFBlock, self).__init__()
         self.conv0 = nn.Sequential(
-            conv(in_planes, c // 2, 3, 2, 1),
-            conv(c // 2, c, 3, 2, 1),
-        )
+            conv(in_planes, c//2, 3, 2, 1),
+            conv(c//2, c, 3, 2, 1),
+            )
         self.convblock = nn.Sequential(
-            ResConv(c), ResConv(c), ResConv(c),
-            ResConv(c), ResConv(c), ResConv(c),
-            ResConv(c), ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
+            ResConv(c),
         )
         self.lastconv = nn.Sequential(
-            nn.ConvTranspose2d(c, 4 * 13, 4, 2, 1),
+            nn.ConvTranspose2d(c, 4*13, 4, 2, 1),
             nn.PixelShuffle(2)
         )
 
     def forward(self, x, flow=None, scale=1):
-        x = F.interpolate(x, scale_factor=1. / scale, mode="bilinear", align_corners=False)
+        x = F.interpolate(x, scale_factor= 1. / scale, mode="bilinear", align_corners=False)
         if flow is not None:
-            flow = F.interpolate(flow, scale_factor=1. / scale, mode="bilinear", align_corners=False) / scale
+            flow = F.interpolate(flow, scale_factor= 1. / scale, mode="bilinear", align_corners=False) * 1. / scale
             x = torch.cat((x, flow), 1)
         feat = self.conv0(x)
         feat = self.convblock(feat)
@@ -80,31 +91,44 @@ class IFBlock(nn.Module):
         tmp = F.interpolate(tmp, scale_factor=scale, mode="bilinear", align_corners=False)
         flow = tmp[:, :4] * scale
         mask = tmp[:, 4:5]
-        return flow, mask
-
-
+        feat = tmp[:, 5:]
+        return flow, mask, feat
+        
 class IFNet(nn.Module):
     def __init__(self):
-        super().__init__()
-        # block0: cat(img0(3), img1(3), f0(8), f1(8)) = 22ch, no flow yet
-        # block1+: same 22ch input + flow(4ch) appended inside IFBlock.forward = 26ch
-        self.block0 = IFBlock(22, c=192)
-        self.block1 = IFBlock(26, c=128)
-        self.block2 = IFBlock(26, c=96)
-        self.block3 = IFBlock(26, c=64)
+        super(IFNet, self).__init__()
+        self.block0 = IFBlock(7+16, c=256)
+        self.block1 = IFBlock(8+4+16+8, c=192)
+        self.block2 = IFBlock(8+4+16+8, c=96)
+        self.block3 = IFBlock(8+4+16+8, c=48)
         self.encode = Head()
 
-    def forward(self, x, timestep=0.5, scale_list=None, training=False, fastmode=True, ensemble=False):
-        if scale_list is None:
-            scale_list = [8, 4, 2, 1]
+        # not used during inference
+        self.teacher = IFBlock(8+4+16+3+8, c=96)
+        self.caltime = nn.Sequential(
+            nn.Conv2d(16+9, 32, 3, 2, 1),
+            nn.LeakyReLU(0.2, True),
+            nn.Conv2d(32, 64, 3, 2, 1),
+            nn.LeakyReLU(0.2, True),
+            nn.Conv2d(64, 64, 3, 1, 1),
+            nn.LeakyReLU(0.2, True),
+            nn.Conv2d(64, 64, 3, 1, 1),
+            nn.LeakyReLU(0.2, True),
+            nn.Conv2d(64, 1, 3, 1, 1),
+            nn.Sigmoid()
+        )
 
-        channel = x.shape[1] // 2
-        img0 = x[:, :channel]
-        img1 = x[:, channel:]
-
-        f0, x0 = self.encode(img0, feat=True)
-        f1, x1 = self.encode(img1, feat=True)
-
+    def forward(self, x, timestep=0.5, scale_list=[8, 4, 2, 1], training=False, fastmode=True, ensemble=False):
+        if training == False:
+            channel = x.shape[1] // 2
+            img0 = x[:, :channel]
+            img1 = x[:, channel:]
+        if not torch.is_tensor(timestep):
+            timestep = (x[:, :1].clone() * 0 + 1) * timestep
+        else:
+            timestep = timestep.repeat(1, 1, img0.shape[2], img0.shape[3])
+        f0 = self.encode(img0[:, :3])
+        f1 = self.encode(img1[:, :3])
         flow_list = []
         merged = []
         mask_list = []
@@ -112,42 +136,36 @@ class IFNet(nn.Module):
         warped_img1 = img1
         flow = None
         mask = None
-
+        loss_cons = 0
         block = [self.block0, self.block1, self.block2, self.block3]
-        for i, blk in enumerate(block):
+        for i in range(4):
             if flow is None:
-                flow, mask = blk(torch.cat((img0, img1, f0, f1), 1), None, scale=scale_list[i])
+                flow, mask, feat = block[i](torch.cat((img0[:, :3], img1[:, :3], f0, f1, timestep), 1), None, scale=scale_list[i])
+                if ensemble:
+                    print("warning: ensemble is not supported since RIFEv4.21")
             else:
-                wf0 = self._warp(f0, flow[:, :2])
-                wf1 = self._warp(f1, flow[:, 2:4])
-                fd, md = blk(torch.cat((warped_img0, warped_img1, wf0, wf1), 1), flow, scale=scale_list[i])
-                mask = md
+                wf0 = warp(f0, flow[:, :2])
+                wf1 = warp(f1, flow[:, 2:4])
+                fd, m0, feat = block[i](torch.cat((warped_img0[:, :3], warped_img1[:, :3], wf0, wf1, timestep, mask, feat), 1), flow, scale=scale_list[i])
+                if ensemble:
+                    print("warning: ensemble is not supported since RIFEv4.21")
+                else:
+                    mask = m0
                 flow = flow + fd
-
+            mask_list.append(mask)
             flow_list.append(flow)
-            mask_list.append(torch.sigmoid(mask))
-
-            warped_img0 = self._warp(img0, flow[:, :2])
-            warped_img1 = self._warp(img1, flow[:, 2:4])
-
-            if not fastmode or i == 3:
-                merged.append(
-                    warped_img0 * mask_list[-1] + warped_img1 * (1 - mask_list[-1])
-                )
-
-        return merged[-1], flow_list, mask_list
-
-    @staticmethod
-    def _warp(x, flow):
-        B, C, H, W = x.size()
-        grid_y, grid_x = torch.meshgrid(
-            torch.arange(H, device=x.device, dtype=x.dtype),
-            torch.arange(W, device=x.device, dtype=x.dtype),
-            indexing="ij",
-        )
-        grid = torch.stack((grid_x, grid_y), dim=0).unsqueeze(0)  # (1, 2, H, W)
-        vgrid = grid + flow
-        vgrid_x = 2.0 * vgrid[:, 0] / max(W - 1, 1) - 1.0
-        vgrid_y = 2.0 * vgrid[:, 1] / max(H - 1, 1) - 1.0
-        vgrid_scaled = torch.stack((vgrid_x, vgrid_y), dim=3)
-        return F.grid_sample(x, vgrid_scaled, mode="bilinear", padding_mode="border", align_corners=True)
+            warped_img0 = warp(img0, flow[:, :2])
+            warped_img1 = warp(img1, flow[:, 2:4])
+            merged.append((warped_img0, warped_img1))
+        mask = torch.sigmoid(mask)
+        merged[3] = (warped_img0 * mask + warped_img1 * (1 - mask))
+        if not fastmode:
+            print('contextnet is removed')
+            '''
+            c0 = self.contextnet(img0, flow[:, :2])
+            c1 = self.contextnet(img1, flow[:, 2:4])
+            tmp = self.unet(img0, img1, warped_img0, warped_img1, mask, flow, c0, c1)
+            res = tmp[:, :3] * 2 - 1
+            merged[3] = torch.clamp(merged[3] + res, 0, 1)
+            '''
+        return flow_list, mask_list[3], merged

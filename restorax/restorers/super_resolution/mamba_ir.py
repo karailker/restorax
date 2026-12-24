@@ -35,19 +35,24 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
 _HF_REPO = "cguoh/MambaIR"
 _WEIGHT_SUBPATH = "MambaIRv1_ckpt/MambaIR_classicSRx4.pth"
+# Measured on an RTX 3080: a whole 512x384 frame peaks at 6.4 GiB and 720x576 would need
+# about 13. Larger frames are tiled; 256 px tiles peak at 2.2 GiB and are no slower.
+_MAX_WHOLE_PIXELS = 512 * 384
+_AUTO_TILE = 256
 
 
 class MambaIRRestorer(BaseRestorer):
     """
     4× super-resolution using MambaIR (SSM-based architecture).
 
-    More efficient than transformer-based VRT while achieving similar quality.
-    Suitable for lower-VRAM GPUs (3 GB vs 8 GB for VRT).
+    Frames above 512x384 are tiled even when ``tile_size`` is 0, to fit a 10 GB GPU.
+    About 8 s per 720x576 frame on an RTX 3080.
     """
 
     PARAM_SCHEMA = [TILE_SIZE_SPEC, TILE_OVERLAP_SPEC, HALF_PRECISION_SPEC]
@@ -78,7 +83,7 @@ class MambaIRRestorer(BaseRestorer):
         model = self._build_model(device)
         if self.capabilities.supports_compile and device.type == "cuda":
             with contextlib.suppress(Exception):
-                model = torch.compile(model, mode="reduce-overhead")  # type: ignore[assignment]
+                model = torch.compile(model)  # type: ignore[assignment]
         self._model = model
         self._device = device
         self._loaded = True
@@ -93,11 +98,15 @@ class MambaIRRestorer(BaseRestorer):
 
     def process_frame(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
         assert self._model is not None and self._device is not None
-        if params.tile_size > 0:
-            return self._process_tiled(frame, params)
+        tile = params.tile_size
+        if not tile and frame.shape[0] * frame.shape[1] > _MAX_WHOLE_PIXELS:
+            tile = _AUTO_TILE
+        if tile:
+            return self._process_tiled(frame, params, tile)
         return self._process_full(frame, params)
 
     def _process_full(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        assert self._model is not None and self._device is not None
         t = (
             torch.from_numpy(frame)
             .float()
@@ -106,19 +115,18 @@ class MambaIRRestorer(BaseRestorer):
             .unsqueeze(0)
             .to(self._device)
         )
-        if params.half_precision and self._device.type == "cuda":
-            t = t.half()
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(t)
         frame_out: np.ndarray = (
             out.squeeze(0).permute(1, 2, 0).float().clamp(0, 1).mul(255.0).byte().cpu().numpy()
         )
         return frame_out
 
-    def _process_tiled(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+    def _process_tiled(self, frame: np.ndarray, params: RestorerParams, tile: int) -> np.ndarray:
         from restorax.video.utils import merge_tiles, tile_frame
 
-        tiles, _, _ = tile_frame(frame, params.tile_size, params.tile_overlap)
+        tiles, _, _ = tile_frame(frame, tile, params.tile_overlap)
         processed = [(self._process_full(t, params), coords) for t, coords in tiles]
         h, w = frame.shape[:2]
         return merge_tiles(processed, h * 4, w * 4, scale=4)
@@ -141,9 +149,19 @@ class MambaIRRestorer(BaseRestorer):
                     repo_id=_HF_REPO, filename=_WEIGHT_SUBPATH, local_dir=str(weight_root)
                 )
 
-            model = MambaIR(upscale=4, img_size=64, embed_dim=180)
+            # The classic x4 SR configuration of the checkpoint. The arch defaults have
+            # no upsampler at all.
+            model = MambaIR(
+                upscale=4,
+                img_size=64,
+                embed_dim=180,
+                depths=(6, 6, 6, 6, 6, 6),
+                mlp_ratio=2.0,
+                upsampler="pixelshuffle",
+                img_range=1.0,
+            )
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            model.load_state_dict(ckpt.get("params", ckpt), strict=False)
+            load_state(model, ckpt.get("params", ckpt), name="MambaIR")
             model.eval().to(device)
             logger.info("MambaIR arch loaded from vendored module")
             loaded: torch.nn.Module = model

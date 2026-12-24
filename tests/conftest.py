@@ -8,6 +8,7 @@ GPU fixtures are marked @pytest.mark.gpu and skipped in CI by default.
 from __future__ import annotations
 
 import os
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -177,3 +178,22 @@ def pytest_collection_modifyitems(config, items):
             not asset_dir.exists() or not any(asset_dir.iterdir())
         ):
             item.add_marker(pytest.mark.skip(reason="test assets not downloaded"))
+
+
+class BGRSpyRestorer(IdentityRestorer):
+    """Declares BGR like the face restorers and records the pixel it was handed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[list[int]] = []
+
+    @property
+    def capabilities(self) -> RestorerCapabilities:
+        return replace(super().capabilities, input_color_space="bgr", output_color_space="bgr")
+
+    def process_frame(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        self.seen.append(frame[0, 0].tolist())
+        return frame
+
+
+RED_RGB = np.full((64, 64, 3), (255, 0, 0), dtype=np.uint8)  # LPIPS needs 64 px

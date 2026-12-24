@@ -69,11 +69,13 @@ def _download_and_extract_weights(weight_dir: Path, json_path: Path) -> None:
     logger.info("Downloading waifu2x weights archive from yu45020/Waifu2x…")
     tmp_path: Path | None = None
     try:
-        with tempfile.NamedTemporaryFile(suffix=".7z", delete=False) as tmp:
-            tmp_path = Path(tmp.name)
-            with urllib.request.urlopen(_WEIGHT_ARCHIVE_URL, timeout=30) as response:  # noqa: S310
-                shutil.copyfileobj(response, tmp)
-        with py7zr.SevenZipFile(tmp_path, mode="r") as archive:
+        source = weight_dir / "anime.7z"  # placed by `restorax download-models`
+        if not source.exists():
+            with tempfile.NamedTemporaryFile(suffix=".7z", delete=False) as tmp:
+                tmp_path = source = Path(tmp.name)
+                with urllib.request.urlopen(_WEIGHT_ARCHIVE_URL, timeout=30) as response:  # noqa: S310
+                    shutil.copyfileobj(response, tmp)
+        with py7zr.SevenZipFile(source, mode="r") as archive:
             archive.extract(path=str(weight_dir), targets=[_WEIGHT_ARCHIVE_MEMBER])
         (weight_dir / _WEIGHT_ARCHIVE_MEMBER).rename(json_path)
     except (urllib.error.URLError, OSError, py7zr.exceptions.Bad7zFile) as exc:
@@ -135,6 +137,7 @@ class Waifu2xRestorer(BaseRestorer):
         return self._process_full(frame, params)
 
     def _process_full(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
+        assert self._model is not None and self._device is not None
         t = (
             torch.from_numpy(frame)
             .float()
@@ -143,9 +146,8 @@ class Waifu2xRestorer(BaseRestorer):
             .unsqueeze(0)
             .to(self._device)
         )
-        if params.half_precision and self._device.type == "cuda":
-            t = t.half()
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(t)
         frame_out: np.ndarray = (
             out.squeeze(0).permute(1, 2, 0).float().clamp(0, 1).mul(255.0).byte().cpu().numpy()

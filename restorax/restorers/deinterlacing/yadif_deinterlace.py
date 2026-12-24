@@ -152,7 +152,9 @@ class YadifDeinterlaceRestorer(BaseRestorer):
             for i in range(len(frames)):
                 p = tmp / f"out_{i + 1:04d}.png"
                 if p.exists():
-                    out.append(cv2.cvtColor(cv2.imread(str(p)), cv2.COLOR_BGR2RGB))
+                    bgr = cv2.imread(str(p))
+                    assert bgr is not None, f"unreadable frame {p.name}"
+                    out.append(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
                 else:
                     out.append(frames[i])
             return out

@@ -10,7 +10,7 @@ chunk_overlap: 2
 
 stages:
   # Stage 1 — Deinterlacing (disabled; enable for interlaced sources)
-  - restorer: ai_deinterlace
+  - restorer: yadif_deinterlace
     enabled: false
     scale: 1
 

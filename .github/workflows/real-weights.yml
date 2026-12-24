@@ -30,11 +30,31 @@ jobs:
       matrix:
         include:
           - model: vrt
-            download: "--model vrt"
-            tests: "-k vrt"
+            tests: "-k test_vrt"
           - model: ddcolor
-            download: "--model ddcolor"
-            tests: "-k ddcolor"
+            tests: "-k test_ddcolor"
+          - model: rife
+            tests: "-k test_rife"
+          - model: basicvsr_pp
+            tests: "-k test_basicvsr"
+          - model: real_esrgan
+            tests: "-k test_real_esrgan"
+          - model: waifu2x
+            tests: "-k test_waifu2x"
+          - model: evtexture
+            tests: "-k test_evtexture"
+          - model: hdrtvdm
+            tests: "-k test_hdrtvdm"
+          - model: codeformer
+            tests: "-k CodeFormerRestorer"
+          - model: gfpgan
+            tests: "-k GFPGANRestorer"
+          - model: codeformer_pp
+            tests: "-k CodeFormerPlusPlusRestorer"
+          - model: dicface
+            tests: "-k DicFaceRestorer"
+          - model: scratch_removal
+            tests: "-k test_scratch_removal"
     env:
       RESTORAX_MODEL_DIR: ${{ github.workspace }}/models
     steps:
@@ -52,18 +72,21 @@ jobs:
 
       - name: Install dependencies (CPU torch)
         run: |
-          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install basicsr av opencv-python-headless
-          pip install -e ".[dev]" scikit-image
+          pip install "torch<2.16" torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[dev,face,waifu2x]" scikit-image
 
       - name: Download weights
-        run: restorax download-models ${{ matrix.download }}
+        run: restorax download-models --model ${{ matrix.model }}
 
       - name: List downloaded files
         run: find models -type f -exec ls -la {} \;
 
       - name: Real-inference tests
-        run: python -m pytest tests/integration/test_real_inference.py ${{ matrix.tests }} -v --tb=short -p no:cacheprovider
+        shell: bash  # enables pipefail
+        # A skipped test means the weights were not found: that must fail the job.
+        run: |
+          python -m pytest tests/integration/test_real_inference.py ${{ matrix.tests }} -v --tb=short -p no:cacheprovider | tee pytest.log
+          ! grep -qE '[0-9]+ skipped' pytest.log
 
       - name: Weight files used
         if: always()

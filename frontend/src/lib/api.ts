@@ -10,12 +10,31 @@ import type {
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, init);
+  // include: sends the session cookie when an API key is configured
+  const res = await fetch(`${API_BASE}${path}`, { credentials: "include", ...init });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
     throw new Error(err.detail ?? `Request failed: ${res.status}`);
   }
   return res.json() as Promise<T>;
+}
+
+// ── API key ───────────────────────────────────────────────────────────────────
+
+/** True when the server has an API key and this browser holds no session yet. */
+export async function needsApiKey(): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/models`, { credentials: "include" });
+  return res.status === 401;
+}
+
+/** Trade the key for an HttpOnly session cookie. The key is not stored. */
+export async function logIn(apiKey: string): Promise<boolean> {
+  const res = await fetch(`${API_BASE}/auth/session`, {
+    method: "POST",
+    headers: { "X-API-Key": apiKey },
+    credentials: "include",
+  });
+  return res.ok;
 }
 
 // ── Jobs ──────────────────────────────────────────────────────────────────────
