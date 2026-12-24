@@ -18,6 +18,8 @@ _MODULES = [
     "restorax.restorers.frame_interpolation.rife_arch",
     "restorax.restorers.hdr.hdrtvdm_arch",
     "restorax.restorers.super_resolution.evtexture_arch",
+    "restorax.restorers.super_resolution.flashvsr_arch.inference.runners.stream",
+    "restorax.restorers.super_resolution.flashvsr_arch.network",
     "restorax.restorers.super_resolution.vrt_arch",
     "restorax.restorers.super_resolution.waifu2x_arch",
 ]

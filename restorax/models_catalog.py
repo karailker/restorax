@@ -111,7 +111,36 @@ CATALOG: list[ModelEntry] = [
             ),
         },
     ),
-    ModelEntry("flashvsr", "sr", "restorax/flashvsr-weights", ["flashvsr_x4.pth"], 15),
+    ModelEntry(
+        "flashvsr",
+        "sr",
+        "ruchangyao/FlashVSR_plus",
+        [
+            "turbo/dit.safetensors",
+            "turbo/lq_proj_in.safetensors",
+            "TCDecoder.ckpt",
+            "posi_prompt.pth",
+        ],
+        6700,
+        urls={
+            "turbo/dit.safetensors": (
+                "https://huggingface.co/ruchangyao/FlashVSR_plus/resolve/"
+                "1168fe35adad72cd7d4d51a0289591d6b0186f3e/turbo/dit.safetensors"
+            ),
+            "turbo/lq_proj_in.safetensors": (
+                "https://huggingface.co/ruchangyao/FlashVSR_plus/resolve/"
+                "1168fe35adad72cd7d4d51a0289591d6b0186f3e/turbo/lq_proj_in.safetensors"
+            ),
+            "TCDecoder.ckpt": (
+                "https://huggingface.co/ruchangyao/FlashVSR_plus/resolve/"
+                "1168fe35adad72cd7d4d51a0289591d6b0186f3e/TCDecoder.ckpt"
+            ),
+            "posi_prompt.pth": (
+                "https://raw.githubusercontent.com/OpenImagingLab/FlashVSR_Plus/"
+                "b515ffc6dba57fdc9ad84c66cadd87d05f27590a/prompt_tensor/posi_prompt.pth"
+            ),
+        },
+    ),
     ModelEntry(
         "codeformer",
         "face",
@@ -256,10 +285,8 @@ _STATUS: dict[str, tuple[Status, str]] = {
     ),
     "flashvsr": (
         "gpu_only",
-        "Upstream (github.com/OpenImagingLab/FlashVSR, Apache-2.0) is a one-step diffusion "
-        "model that needs Block-Sparse Attention on CUDA. The earlier description of this "
-        "adapter as a lightweight recurrent network was inaccurate; the weights id here is "
-        "a placeholder.",
+        "FlashVSR+ Turbo (Apache-2.0). Needs a CUDA GPU with about 10 GB; its attention "
+        "kernel has no CPU path. Verified on an RTX 3080, not in CI.",
     ),
     "seedvr": (
         "gpu_only",
