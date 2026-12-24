@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
+from typing import Any
 
 import torch
 
@@ -95,7 +96,24 @@ class ModelRegistry:
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _evict_if_needed(self) -> None:
-        if len(self._loaded) >= self._max_loaded:
+        while self._loaded and len(self._loaded) >= self._max_loaded:
             evicted_name, evicted = self._loaded.popitem(last=False)
             logger.info("Evicting model '%s' from VRAM (LRU)", evicted_name)
             evicted.unload()
+
+
+def load_together(registry: Any, names: list[str], device: torch.device) -> list[Any]:
+    """Load every restorer a pipeline holds on to, evicting none of them.
+
+    The cache cap limits idle models; a pipeline with more stages than the cap
+    still needs all of its models at once.
+    """
+    cap = registry._max_loaded
+    registry._max_loaded = max(cap, len(set(names)))
+    try:
+        for name in names:  # keep what is already loaded away from the eviction end
+            if name in registry._loaded:
+                registry._loaded.move_to_end(name)
+        return [registry.get(name, device) for name in names]
+    finally:
+        registry._max_loaded = cap

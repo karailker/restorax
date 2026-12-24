@@ -36,6 +36,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +152,7 @@ class HDRTVDMRestorer(BaseRestorer):
 
             model = TriSegNet()
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            model.load_state_dict(ckpt.get("params", ckpt), strict=False)
+            load_state(model, ckpt.get("params", ckpt), name="HDRTVDM")
             model.eval().to(device)
             logger.info("HDRTVDM arch loaded from vendored module")
             return model

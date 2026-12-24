@@ -66,28 +66,9 @@ class PipelineRunner:
         ):
             processed = chunk
 
-            current_cs = "rgb"  # VideoReader always outputs RGB
             for stage in pipeline.stages:
-                if not stage.enabled:
-                    continue
-
-                caps = stage.restorer.capabilities
-                # Convert color space if the stage requires a different input format
-                if caps.input_color_space != current_cs:
-                    processed = [
-                        _convert_cs(f, current_cs, caps.input_color_space) for f in processed
-                    ]
-
-                if caps.requires_temporal:
-                    processed = stage.restorer.process_sequence(processed, stage.params)
-                else:
-                    processed = [stage.restorer.process_frame(f, stage.params) for f in processed]
-
-                current_cs = caps.output_color_space
-
-            # Convert back to RGB before writing (VideoWriter expects RGB)
-            if current_cs != "rgb":
-                processed = [_convert_cs(f, current_cs, "rgb") for f in processed]
+                if stage.enabled:
+                    processed = process_rgb(stage.restorer, processed, stage.params)
 
             # Trim overlap to avoid writing duplicate frames at boundaries
             trimmed = self._trim_overlap(
@@ -174,7 +155,7 @@ def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
     """Load a Pipeline from a YAML preset file."""
     import yaml
 
-    from restorax.core.registry import ModelRegistry
+    from restorax.core.registry import ModelRegistry, load_together
 
     assert isinstance(registry, ModelRegistry)
 
@@ -187,10 +168,10 @@ def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
 
     device = torch.device(settings.device)
     stages: list[Stage] = []
-    for stage_cfg in config.get("stages", []):
-        if not stage_cfg.get("enabled", True):
-            continue  # disabled stages are inert — don't resolve a possibly-unregistered restorer
-        restorer = registry.get(stage_cfg["restorer"], device)
+    # disabled stages are inert — don't resolve a possibly-unregistered restorer
+    enabled = [s for s in config.get("stages", []) if s.get("enabled", True)]
+    restorers = load_together(registry, [s["restorer"] for s in enabled], device)
+    for stage_cfg, restorer in zip(enabled, restorers, strict=True):
         params = RestorerParams(
             scale=stage_cfg.get("scale", restorer.capabilities.scale_factor),
             tile_size=stage_cfg.get("tile_size", 0),
@@ -225,6 +206,23 @@ def compute_output_fps(pipeline: Pipeline, original_fps: float) -> float:
         if stage.enabled:
             multiplier *= stage.restorer.capabilities.temporal_scale
     return original_fps * multiplier
+
+
+def process_rgb(
+    restorer: BaseRestorer, frames: list[np.ndarray], params: RestorerParams
+) -> list[np.ndarray]:
+    """Run a restorer on RGB frames and get RGB frames back.
+
+    Frames travel as RGB everywhere; some restorers (the face ones) work in BGR.
+    Call restorers through this, never directly, so their channels are not swapped.
+    """
+    caps = restorer.capabilities
+    frames = [_convert_cs(f, "rgb", caps.input_color_space) for f in frames]
+    if caps.requires_temporal:
+        out = restorer.process_sequence(frames, params)
+    else:
+        out = [restorer.process_frame(f, params) for f in frames]
+    return [_convert_cs(f, caps.output_color_space, "rgb") for f in out]
 
 
 def _convert_cs(frame: np.ndarray, src: str, dst: str) -> np.ndarray:

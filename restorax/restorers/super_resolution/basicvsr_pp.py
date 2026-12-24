@@ -10,13 +10,16 @@ Model source: https://github.com/ckkelvinchan/BasicVSR_PlusPlus
 Paper: "BasicVSR++: Improving Video Super-Resolution with Enhanced
         Propagation and Alignment" (CVPR 2022)
 
-Weights: loaded from BasicSR's official HuggingFace checkpoint.
+Weights: the official OpenMMLab (MMEditing) REDS4 checkpoint, renamed to the
+BasicSR layer names on load.
 """
 
 from __future__ import annotations
 
 import logging
+import re
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -29,10 +32,39 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import download_file, load_state
 
 logger = logging.getLogger(__name__)
 
 _WEIGHT_FILE = "BasicVSR_PlusPlus_REDS4.pth"
+_WEIGHT_SHA256 = "db622b2fd4caae0a4c63ab5e54f1cfef7a62a0f3b8ad101aba2eae068d928549"
+
+
+def _basicsr_key(key: str) -> str:
+    """Map an MMEditing generator key to the BasicSR layer name."""
+    key = key.removeprefix("generator.")
+    key = re.sub(r"^upsample(\d)\.upsample_conv\.", r"upconv\1.", key)
+    # MMEditing numbers SpyNet's ConvModules 0..4; BasicSR's Sequential uses 0,2,..8.
+    return re.sub(
+        r"^(spynet\.basic_module\.\d+\.basic_module\.)(\d)\.conv\.",
+        lambda m: f"{m[1]}{2 * int(m[2])}.",
+        key,
+    )
+
+
+def _add_alignment(model: Any) -> None:
+    """Build the alignment modules BasicSR skips on a machine without CUDA.
+
+    They run on torchvision's ``deform_conv2d``, which works on CPU. Without them
+    the output is far worse than bicubic.
+    """
+    from basicsr.archs.basicvsrpp_arch import SecondOrderDeformableAlignment
+
+    for module in model.backbone:
+        model.deform_align[module] = SecondOrderDeformableAlignment(
+            2 * 64, 64, 3, padding=1, deformable_groups=16, max_residue_magnitude=10
+        )
+    model.is_with_alignment = True
 
 
 class BasicVSRPlusPlusRestorer(BaseRestorer):
@@ -79,15 +111,19 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
         weight_path = self._resolve_weight_path()
         logger.info("Loading BasicVSR++ from %s on %s", weight_path, device)
 
-        model = BasicVSRPlusPlus(num_feat=64, num_block=7, spynet_path=None)
-
+        model = BasicVSRPlusPlus(mid_channels=64, num_blocks=7, spynet_path=None)
         try:
-            ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
+            checkpoint = torch.load(weight_path, map_location="cpu", weights_only=True)
         except Exception as exc:
             raise RestorerLoadError(f"Failed to load checkpoint: {exc}") from exc
-
-        state_dict = ckpt.get("params", ckpt.get("params_ema", ckpt))
-        model.load_state_dict(state_dict, strict=True)
+        state = {
+            _basicsr_key(key): value
+            for key, value in checkpoint["state_dict"].items()
+            if key.startswith("generator.")
+        }
+        if not model.is_with_alignment:
+            _add_alignment(model)
+        load_state(model, state, name="BasicVSR++")
         model.eval().to(device)
 
         self._model = model
@@ -128,16 +164,17 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
         assert self._device is not None
 
         # Stack frames into BTCHW tensor
-        tensor = self._frames_to_tensor(frames, params.half_precision)
+        tensor = self._frames_to_tensor(frames)
 
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(tensor)  # B T C H W
 
         return self._tensor_to_frames(out)
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
-    def _frames_to_tensor(self, frames: list[np.ndarray], half: bool) -> torch.Tensor:
+    def _frames_to_tensor(self, frames: list[np.ndarray]) -> torch.Tensor:
         assert self._device is not None
         # Each frame: HWC uint8 → CHW float [0,1]
         tensors = []
@@ -146,8 +183,6 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
             tensors.append(t)
         # Stack: T C H W → unsqueeze batch → 1 T C H W
         tensor = torch.stack(tensors, dim=0).unsqueeze(0).to(self._device)
-        if half and self._device.type == "cuda":
-            tensor = tensor.half()
         return tensor
 
     @staticmethod
@@ -162,34 +197,11 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
 
     def _resolve_weight_path(self) -> Path:
         from restorax.config import settings
+        from restorax.models_catalog import CATALOG_BY_NAME
 
         model_dir = Path(settings.model_dir) / "basicvsr_pp"
         weight_path = model_dir / _WEIGHT_FILE
         if not weight_path.exists():
-            weight_path = self._download_weights(model_dir)
+            url = CATALOG_BY_NAME["basicvsr_pp"].urls[_WEIGHT_FILE]
+            download_file(url, weight_path, sha256=_WEIGHT_SHA256)
         return weight_path
-
-    @staticmethod
-    def _download_weights(model_dir: Path) -> Path:
-        try:
-            from huggingface_hub import hf_hub_download
-        except ImportError as exc:
-            raise RestorerLoadError("huggingface_hub required.") from exc
-
-        logger.info("Downloading BasicVSR++ weights…")
-        model_dir.mkdir(parents=True, exist_ok=True)
-        try:
-            path = hf_hub_download(
-                repo_id="maybleMyers/interpolate",
-                filename="basicvsr_plusplus_reds4.pth",
-                local_dir=str(model_dir),
-            )
-            target = model_dir / _WEIGHT_FILE
-            if not target.exists() and Path(path).exists():
-                Path(path).rename(target)
-            return target
-        except Exception as exc:
-            raise RestorerLoadError(
-                f"Failed to download BasicVSR++ weights: {exc}. "
-                "Download manually from https://github.com/ckkelvinchan/BasicVSR_PlusPlus"
-            ) from exc
