@@ -145,11 +145,11 @@ def list_models() -> None:
     table.add_column("Tags")
 
     from restorax.audio.restorer import AudioRestorerCapabilities
+    from restorax.core.registry import bare_instance
 
     for cls in _RESTORER_CLASSES:
-        inst = object.__new__(cls)
-        caps = cls.capabilities.fget(inst)  # type: ignore[attr-defined]
-        name = cls.name.fget(inst)  # type: ignore[attr-defined]
+        inst = bare_instance(cls)
+        caps, name = inst.capabilities, inst.name
         if isinstance(caps, AudioRestorerCapabilities):
             scale_col = "—"
             vram_col = f"{caps.min_ram_gb:.0f} GB RAM"

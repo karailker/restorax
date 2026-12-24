@@ -17,7 +17,7 @@ import torch
 
 from restorax.audio.restorer import AudioRestorer, AudioRestorerParams
 from restorax.core.exceptions import RestorerNotFoundError
-from restorax.core.registry import load_together
+from restorax.core.registry import bare_instance, load_together
 
 logger = logging.getLogger(__name__)
 
@@ -73,8 +73,7 @@ class AudioModelRegistry:
         self._max_loaded = max_loaded
 
     def register(self, cls: type[AudioRestorer]) -> None:
-        instance = object.__new__(cls)
-        name = cls.name.fget(instance)  # type: ignore[attr-defined]
+        name = bare_instance(cls).name
         self._catalog[name] = cls
         logger.debug("Registered audio restorer: %s", name)
 

@@ -2,14 +2,25 @@ from __future__ import annotations
 
 import logging
 from collections import OrderedDict
-from typing import Any
+from typing import Any, TypeVar
 
 import torch
 
 from restorax.core.exceptions import RestorerNotFoundError
 from restorax.core.restorer import BaseRestorer
 
+T = TypeVar("T")
+
 logger = logging.getLogger(__name__)
+
+
+def bare_instance(cls: type[T]) -> T:
+    """An instance of ``cls`` whose ``__init__`` has not run.
+
+    For reading ``name`` and ``capabilities`` without loading anything. Both must
+    stay pure properties: a bare instance has no state for them to read.
+    """
+    return object.__new__(cls)
 
 
 class ModelRegistry:
@@ -34,9 +45,7 @@ class ModelRegistry:
 
     def register(self, cls: type[BaseRestorer]) -> None:
         """Register a restorer class. The class must implement BaseRestorer."""
-        # Instantiate temporarily to read the name property
-        instance = object.__new__(cls)
-        name = cls.name.fget(instance)  # type: ignore[attr-defined]
+        name = bare_instance(cls).name
         self._catalog[name] = cls
         logger.debug("Registered restorer: %s", name)
 
@@ -82,9 +91,7 @@ class ModelRegistry:
         """Return capabilities of a registered restorer without loading it."""
         if name not in self._catalog:
             raise RestorerNotFoundError(name)
-        # Instantiate without loading to inspect capabilities
-        instance = object.__new__(self._catalog[name])
-        return self._catalog[name].capabilities.fget(instance)  # type: ignore[attr-defined]
+        return bare_instance(self._catalog[name]).capabilities
 
     # ── Cleanup ───────────────────────────────────────────────────────────────
 
