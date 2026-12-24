@@ -143,16 +143,17 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
         assert self._device is not None
 
         # Stack frames into BTCHW tensor
-        tensor = self._frames_to_tensor(frames, params.half_precision)
+        tensor = self._frames_to_tensor(frames)
 
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(tensor)  # B T C H W
 
         return self._tensor_to_frames(out)
 
     # ── Internal ──────────────────────────────────────────────────────────────
 
-    def _frames_to_tensor(self, frames: list[np.ndarray], half: bool) -> torch.Tensor:
+    def _frames_to_tensor(self, frames: list[np.ndarray]) -> torch.Tensor:
         assert self._device is not None
         # Each frame: HWC uint8 → CHW float [0,1]
         tensors = []
@@ -161,8 +162,6 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
             tensors.append(t)
         # Stack: T C H W → unsqueeze batch → 1 T C H W
         tensor = torch.stack(tensors, dim=0).unsqueeze(0).to(self._device)
-        if half and self._device.type == "cuda":
-            tensor = tensor.half()
         return tensor
 
     @staticmethod

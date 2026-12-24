@@ -99,11 +99,8 @@ class EvTextureRestorer(BaseRestorer):
         # Simulate event data from inter-frame differences
         events = self._simulate_events(video)
 
-        if params.half_precision and self._device.type == "cuda":
-            video = video.half()
-            events = events.half()
-
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(video, events)  # type: ignore[operator]
 
         out = out.squeeze(0).float().clamp(0, 1)

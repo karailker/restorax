@@ -144,8 +144,9 @@ class RealESRGANx4Restorer(BaseRestorer):
     # ── Internal ──────────────────────────────────────────────────────────────
 
     def _process_full(self, frame: np.ndarray, params: RestorerParams) -> np.ndarray:
-        tensor = self._frame_to_tensor(frame, params.half_precision)
-        with torch.inference_mode():
+        tensor = self._frame_to_tensor(frame)
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(tensor)
         return self._tensor_to_frame(out)
 
@@ -161,13 +162,11 @@ class RealESRGANx4Restorer(BaseRestorer):
         h, w = frame.shape[:2]
         return merge_tiles(processed_tiles, h * 4, w * 4, scale=4)
 
-    def _frame_to_tensor(self, frame: np.ndarray, half: bool) -> torch.Tensor:
+    def _frame_to_tensor(self, frame: np.ndarray) -> torch.Tensor:
         assert self._device is not None
         tensor = torch.from_numpy(frame).float().div(255.0)
         tensor = tensor.permute(2, 0, 1).unsqueeze(0)  # HWC → BCHW
         tensor = tensor.to(self._device)
-        if half and self._device.type == "cuda":
-            tensor = tensor.half()
         return tensor
 
     @staticmethod

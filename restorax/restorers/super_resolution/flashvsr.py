@@ -89,9 +89,8 @@ class FlashVSRRestorer(BaseRestorer):
         assert self._model is not None and self._device is not None
         tensors = [torch.from_numpy(f).float().div(255.0).permute(2, 0, 1) for f in frames]
         video = torch.stack(tensors).unsqueeze(0).to(self._device)  # 1 T C H W
-        if params.half_precision and self._device.type == "cuda":
-            video = video.half()
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(video)
         out = out.squeeze(0).float().clamp(0, 1)
         return [out[t].permute(1, 2, 0).mul(255.0).byte().cpu().numpy() for t in range(len(frames))]

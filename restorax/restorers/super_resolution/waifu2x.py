@@ -145,9 +145,8 @@ class Waifu2xRestorer(BaseRestorer):
             .unsqueeze(0)
             .to(self._device)
         )
-        if params.half_precision and self._device.type == "cuda":
-            t = t.half()
-        with torch.inference_mode():
+        half = params.half_precision and self._device.type == "cuda"
+        with torch.inference_mode(), torch.autocast("cuda", enabled=half):
             out = self._model(t)
         frame_out: np.ndarray = (
             out.squeeze(0).permute(1, 2, 0).float().clamp(0, 1).mul(255.0).byte().cpu().numpy()
