@@ -1,4 +1,4 @@
-"""Download model weights from plain HTTPS URLs (e.g. GitHub release assets)."""
+"""Download model weights and load them into architectures."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ import tempfile
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from restorax.core.exceptions import RestorerLoadError
 
@@ -70,3 +71,38 @@ def download_file(
     finally:
         tmp.unlink(missing_ok=True)
     return dest
+
+
+def load_state(
+    model: Any,
+    state_dict: dict[str, Any],
+    *,
+    name: str,
+    ignore_missing: tuple[str, ...] = (),
+) -> list[str]:
+    """Load ``state_dict`` into ``model`` and return the keys the model did not use.
+
+    A leading ``module.`` (DataParallel) is stripped. Any model key left without a
+    weight is an error: that layer would keep its random initialisation and the
+    restorer would produce garbage without saying so.
+
+    Raises:
+        RestorerLoadError: on missing keys or shape mismatches.
+    """
+    state = {key.removeprefix("module."): value for key, value in state_dict.items()}
+    try:
+        result = model.load_state_dict(state, strict=False)
+    except RuntimeError as exc:
+        raise RestorerLoadError(f"{name} checkpoint does not fit the model: {exc}") from exc
+    missing = [k for k in result.missing_keys if k not in ignore_missing]
+    if missing:
+        raise RestorerLoadError(
+            f"{name} checkpoint does not match the architecture: "
+            f"{len(missing)} missing keys, e.g. {missing[:3]}"
+        )
+    unexpected = list(result.unexpected_keys)
+    if unexpected:
+        logger.warning(
+            "%s: %d checkpoint keys unused, e.g. %s", name, len(unexpected), unexpected[:3]
+        )
+    return unexpected

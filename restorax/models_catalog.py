@@ -91,7 +91,18 @@ CATALOG: list[ModelEntry] = [
     ModelEntry(
         "scratch_removal", "extras", "sczhou/ProPainter", ["ProPainter.pth", "raft-things.pth"], 400
     ),
-    ModelEntry("rife", "sr", "AlexZou/RIFE-v4", ["flownet.pkl"], 12),
+    ModelEntry(
+        "rife",
+        "sr",
+        "anon0077/RIFE-Models",  # byte-identical mirror of the official Google Drive release
+        ["RIFE_v4.22.zip"],
+        37,
+        urls={
+            "RIFE_v4.22.zip": (
+                "https://huggingface.co/anon0077/RIFE-Models/resolve/main/RIFE_v4.22.zip"
+            )
+        },
+    ),
     ModelEntry("seedvr", "diffusion", "IceClear/SeedVR", [], 7200, snapshot=True),
     ModelEntry("tdm", "diffusion", "ChenyangSi/TDM", [], 5000, snapshot=True),
     ModelEntry("upscale_a_video", "diffusion", "sczhou/Upscale-A-Video", [], 5000, snapshot=True),
@@ -110,8 +121,8 @@ _STATUS: dict[str, tuple[Status, str]] = {
     ),
     "rife": (
         "ready",
-        "Architecture (IFNet) vendored and official weights wired from AlexWortega/RIFE "
-        "(flownet.pkl, 12 MB). Verified to load and interpolate frames.",
+        "Official Practical-RIFE v4.22 architecture (MIT) and weights; the archive hash "
+        "matches the upstream Google Drive release. Covered by the real-inference test.",
     ),
     "gavs": (
         "fallback",

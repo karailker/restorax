@@ -128,3 +128,34 @@ def test_ddcolor_restores_plausible_color():
         assert np.mean(gains) > 0.5, f"colorization did not approach the original: {gains}"
     finally:
         restorer.unload()
+
+
+def _psnr(a: np.ndarray, b: np.ndarray) -> float:
+    mse = np.mean((a.astype(np.float64) - b.astype(np.float64)) ** 2)
+    return float(10 * np.log10(255**2 / max(mse, 1e-12)))
+
+
+def _pan_crops(offsets: list[int], size: int = 256) -> list[np.ndarray]:
+    """Crops of one real photo, shifted right: a camera pan with a known middle frame."""
+    skimage_data = pytest.importorskip("skimage.data")
+    image = skimage_data.astronaut()
+    return [np.ascontiguousarray(image[100 : 100 + size, 100 + d : 100 + d + size]) for d in offsets]
+
+
+@pytest.mark.requires_weights("rife")
+def test_rife_middle_frame_beats_linear_blend():
+    """A trained RIFE follows the motion; random weights or a blend ghost it."""
+    from restorax.core.restorer import RestorerParams
+    from restorax.restorers.frame_interpolation.rife import RIFERestorer
+
+    frame0, truth, frame1 = _pan_crops([0, 8, 16])
+    blend = ((frame0.astype(np.float32) + frame1) / 2).astype(np.uint8)
+
+    restorer = RIFERestorer()
+    restorer.load(torch.device("cpu"))
+    out = restorer.process_sequence([frame0, frame1], RestorerParams(half_precision=False))
+    restorer.unload()
+
+    assert len(out) == 3
+    gain = _psnr(out[1], truth) - _psnr(blend, truth)
+    assert gain > 5, f"RIFE only gained {gain:.2f} dB over a linear blend"

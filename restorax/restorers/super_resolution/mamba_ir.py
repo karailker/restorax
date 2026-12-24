@@ -35,6 +35,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -143,7 +144,7 @@ class MambaIRRestorer(BaseRestorer):
 
             model = MambaIR(upscale=4, img_size=64, embed_dim=180)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            model.load_state_dict(ckpt.get("params", ckpt), strict=False)
+            load_state(model, ckpt.get("params", ckpt), name="MambaIR")
             model.eval().to(device)
             logger.info("MambaIR arch loaded from vendored module")
             loaded: torch.nn.Module = model

@@ -31,6 +31,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -136,7 +137,7 @@ class DicFaceRestorer(BaseRestorer):
                 frame_length=_FRAME_LENGTH,
             ).to(device)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            net.load_state_dict(ckpt.get("params_ema", ckpt), strict=False)
+            load_state(net, ckpt.get("params_ema", ckpt), name="DicFace")
             net.eval()
         except Exception as exc:
             raise RestorerLoadError(f"Failed to load DicFace checkpoint: {exc}") from exc

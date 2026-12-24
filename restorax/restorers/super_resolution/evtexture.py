@@ -31,6 +31,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -146,7 +147,7 @@ class EvTextureRestorer(BaseRestorer):
                     raise RestorerLoadError(f"Cannot download EvTexture weights: {exc}") from exc
             model = EvTexture(scale=4)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            model.load_state_dict(ckpt.get("params", ckpt), strict=False)
+            load_state(model, ckpt.get("params", ckpt), name="EvTexture")
             return model.eval().to(device)
         except (ImportError, Exception) as exc:
             raise RestorerLoadError(f"EvTexture arch unavailable: {exc}") from exc

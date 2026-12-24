@@ -41,6 +41,7 @@ from restorax.core.restorer import (
     RestorerCategory,
     RestorerParams,
 )
+from restorax.utils.weights import load_state
 
 logger = logging.getLogger(__name__)
 
@@ -185,7 +186,7 @@ class CodeFormerPlusPlusRestorer(BaseRestorer):
 
             net = CodeFormerPP().to(device)
             ckpt = torch.load(weight_path, map_location="cpu", weights_only=True)
-            net.load_state_dict(ckpt.get("params_ema", ckpt), strict=False)
+            load_state(net, ckpt.get("params_ema", ckpt), name="CodeFormer++")
             net.eval()
 
             face_helper = FaceRestoreHelper(
