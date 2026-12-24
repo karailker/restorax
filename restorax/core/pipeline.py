@@ -174,7 +174,7 @@ def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
     """Load a Pipeline from a YAML preset file."""
     import yaml
 
-    from restorax.core.registry import ModelRegistry
+    from restorax.core.registry import ModelRegistry, load_together
 
     assert isinstance(registry, ModelRegistry)
 
@@ -187,10 +187,10 @@ def load_pipeline_from_yaml(path: str | Path, registry: object) -> Pipeline:
 
     device = torch.device(settings.device)
     stages: list[Stage] = []
-    for stage_cfg in config.get("stages", []):
-        if not stage_cfg.get("enabled", True):
-            continue  # disabled stages are inert — don't resolve a possibly-unregistered restorer
-        restorer = registry.get(stage_cfg["restorer"], device)
+    # disabled stages are inert — don't resolve a possibly-unregistered restorer
+    enabled = [s for s in config.get("stages", []) if s.get("enabled", True)]
+    restorers = load_together(registry, [s["restorer"] for s in enabled], device)
+    for stage_cfg, restorer in zip(enabled, restorers, strict=True):
         params = RestorerParams(
             scale=stage_cfg.get("scale", restorer.capabilities.scale_factor),
             tile_size=stage_cfg.get("tile_size", 0),

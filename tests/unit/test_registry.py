@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import torch
 
+from restorax.audio.pipeline import AudioModelRegistry, load_audio_pipeline_from_config
 from restorax.core.exceptions import RestorerNotFoundError
+from restorax.core.pipeline import load_pipeline_from_yaml
 from restorax.core.registry import ModelRegistry
 from tests.conftest import IdentityRestorer
 
@@ -90,3 +92,40 @@ def test_unload_all() -> None:
     assert r1.unload_call_count == 1
     assert r2.unload_call_count == 1
     assert registry.list_loaded() == []
+
+
+def _three_stage_preset(tmp_path, key: str = "stages"):
+    preset = tmp_path / "preset.yaml"
+    preset.write_text(f"name: t\n{key}:\n  - restorer: r1\n  - restorer: r2\n  - restorer: r3\n")
+    return preset
+
+
+def test_pipeline_with_more_stages_than_the_cache_keeps_them_all_loaded(tmp_path) -> None:
+    registry, models = _make_registry(max_loaded=2)
+
+    load_pipeline_from_yaml(_three_stage_preset(tmp_path), registry)
+
+    assert [m.is_loaded for m in models] == [True, True, True]
+
+
+def test_cache_shrinks_back_to_its_cap_after_a_large_pipeline(tmp_path) -> None:
+    registry, _ = _make_registry(max_loaded=2)
+    registry._catalog["r4"] = lambda: IdentityRestorer(scale=1)
+    load_pipeline_from_yaml(_three_stage_preset(tmp_path), registry)
+
+    registry.get("r4", _CPU)
+
+    assert len(registry.list_loaded()) == 2
+
+
+def test_audio_pipeline_keeps_all_its_stages_loaded() -> None:
+    registry = AudioModelRegistry(max_loaded=2)
+    models = [IdentityRestorer(scale=1) for _ in range(3)]
+    for i, model in enumerate(models):
+        registry._catalog[f"r{i}"] = lambda m=model: m  # type: ignore[assignment,misc]
+
+    load_audio_pipeline_from_config(
+        {"audio_stages": [{"restorer": f"r{i}"} for i in range(3)]}, registry, _CPU
+    )
+
+    assert [m.is_loaded for m in models] == [True, True, True]
