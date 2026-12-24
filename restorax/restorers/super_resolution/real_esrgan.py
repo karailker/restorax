@@ -107,7 +107,7 @@ class RealESRGANx4Restorer(BaseRestorer):
         # torch.compile: fused CUDA kernels — ~20% faster on 2nd+ call
         if self.capabilities.supports_compile and device.type == "cuda":
             try:
-                model = torch.compile(model, mode="reduce-overhead")  # type: ignore[assignment]
+                model = torch.compile(model)  # type: ignore[assignment]
                 logger.info("Real-ESRGAN compiled with torch.compile")
             except Exception as exc:
                 logger.warning("torch.compile failed (%s) — running eager", exc)

@@ -79,7 +79,7 @@ class MambaIRRestorer(BaseRestorer):
         model = self._build_model(device)
         if self.capabilities.supports_compile and device.type == "cuda":
             with contextlib.suppress(Exception):
-                model = torch.compile(model, mode="reduce-overhead")  # type: ignore[assignment]
+                model = torch.compile(model)  # type: ignore[assignment]
         self._model = model
         self._device = device
         self._loaded = True

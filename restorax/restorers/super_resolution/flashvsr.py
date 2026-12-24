@@ -68,7 +68,7 @@ class FlashVSRRestorer(BaseRestorer):
         self._model = self._build_model(device)
         if self.capabilities.supports_compile and device.type == "cuda":
             with contextlib.suppress(Exception):
-                self._model = torch.compile(self._model, mode="reduce-overhead")  # type: ignore[assignment]
+                self._model = torch.compile(self._model)  # type: ignore[assignment]
         self._device = device
         self._loaded = True
         logger.info("FlashVSR loaded on %s", device)
