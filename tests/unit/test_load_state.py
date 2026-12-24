@@ -17,9 +17,8 @@ def test_loads_and_strips_dataparallel_prefix() -> None:
     source, target = _model(), _model()
     state = {f"module.{k}": v for k, v in source.state_dict().items()}
 
-    unexpected = load_state(target, state, name="demo")
+    load_state(target, state, name="demo")
 
-    assert unexpected == []
     assert torch.equal(target[0].weight, source[0].weight)
 
 
@@ -38,14 +37,20 @@ def test_raises_on_shape_mismatch() -> None:
         load_state(_model(), state, name="demo")
 
 
-def test_returns_unexpected_keys_and_honours_ignore_missing() -> None:
+def test_raises_when_the_model_has_no_place_for_a_checkpoint_key() -> None:
+    """A weight nobody uses means a layer the model did not build."""
     state = _model().state_dict()
-    del state["0.bias"]
     state["extra.weight"] = torch.zeros(1)
 
-    unexpected = load_state(_model(), state, name="demo", ignore_missing=("0.bias",))
+    with pytest.raises(RestorerLoadError, match="demo.*1 unexpected.*extra.weight"):
+        load_state(_model(), state, name="demo")
 
-    assert unexpected == ["extra.weight"]
+
+def test_honours_ignore_missing() -> None:
+    state = _model().state_dict()
+    del state["0.bias"]
+
+    load_state(_model(), state, name="demo", ignore_missing=("0.bias",))
 
 
 def test_installed_torch_reads_pre_zipfile_checkpoints(tmp_path) -> None:

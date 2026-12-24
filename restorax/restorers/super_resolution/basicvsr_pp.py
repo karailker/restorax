@@ -19,6 +19,7 @@ from __future__ import annotations
 import logging
 import re
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import torch
@@ -49,6 +50,21 @@ def _basicsr_key(key: str) -> str:
         lambda m: f"{m[1]}{2 * int(m[2])}.",
         key,
     )
+
+
+def _add_alignment(model: Any) -> None:
+    """Build the alignment modules BasicSR skips on a machine without CUDA.
+
+    They run on torchvision's ``deform_conv2d``, which works on CPU. Without them
+    the output is far worse than bicubic.
+    """
+    from basicsr.archs.basicvsrpp_arch import SecondOrderDeformableAlignment
+
+    for module in model.backbone:
+        model.deform_align[module] = SecondOrderDeformableAlignment(
+            2 * 64, 64, 3, padding=1, deformable_groups=16, max_residue_magnitude=10
+        )
+    model.is_with_alignment = True
 
 
 class BasicVSRPlusPlusRestorer(BaseRestorer):
@@ -105,6 +121,8 @@ class BasicVSRPlusPlusRestorer(BaseRestorer):
             for key, value in checkpoint["state_dict"].items()
             if key.startswith("generator.")
         }
+        if not model.is_with_alignment:
+            _add_alignment(model)
         load_state(model, state, name="BasicVSR++")
         model.eval().to(device)
 

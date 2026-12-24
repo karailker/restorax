@@ -79,15 +79,15 @@ def load_state(
     *,
     name: str,
     ignore_missing: tuple[str, ...] = (),
-) -> list[str]:
-    """Load ``state_dict`` into ``model`` and return the keys the model did not use.
+) -> None:
+    """Load ``state_dict`` into ``model``; the two must match exactly.
 
-    A leading ``module.`` (DataParallel) is stripped. Any model key left without a
-    weight is an error: that layer would keep its random initialisation and the
-    restorer would produce garbage without saying so.
+    A leading ``module.`` (DataParallel) is stripped. A model key without a weight
+    would keep its random initialisation, and a weight without a model key means a
+    layer was never built. Both produce garbage without saying so.
 
     Raises:
-        RestorerLoadError: on missing keys or shape mismatches.
+        RestorerLoadError: on missing keys, unexpected keys or shape mismatches.
     """
     state = {key.removeprefix("module."): value for key, value in state_dict.items()}
     try:
@@ -95,14 +95,9 @@ def load_state(
     except RuntimeError as exc:
         raise RestorerLoadError(f"{name} checkpoint does not fit the model: {exc}") from exc
     missing = [k for k in result.missing_keys if k not in ignore_missing]
-    if missing:
-        raise RestorerLoadError(
-            f"{name} checkpoint does not match the architecture: "
-            f"{len(missing)} missing keys, e.g. {missing[:3]}"
-        )
-    unexpected = list(result.unexpected_keys)
-    if unexpected:
-        logger.warning(
-            "%s: %d checkpoint keys unused, e.g. %s", name, len(unexpected), unexpected[:3]
-        )
-    return unexpected
+    for kind, keys in (("missing", missing), ("unexpected", list(result.unexpected_keys))):
+        if keys:
+            raise RestorerLoadError(
+                f"{name} checkpoint does not match the architecture: "
+                f"{len(keys)} {kind} keys, e.g. {keys[:3]}"
+            )
