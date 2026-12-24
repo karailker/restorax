@@ -40,3 +40,18 @@ def test_preset_enables_only_runnable_restorers(preset: Path) -> None:
     ]
 
     assert not broken, f"{preset.name} enables restorers that cannot run: {broken}"
+
+
+@pytest.mark.parametrize("preset", _PRESETS, ids=lambda p: p.stem)
+def test_scratch_removal_runs_before_any_upscaling(preset: Path) -> None:
+    """ProPainter's memory grows with the frame area: after 4x it cannot fit a GPU."""
+    stages = [
+        stage
+        for stage in yaml.safe_load(preset.read_text()).get("stages", [])
+        if stage.get("enabled", True)
+    ]
+    names = [stage["restorer"] for stage in stages]
+    if "scratch_removal" in names:
+        before = stages[: names.index("scratch_removal")]
+
+        assert [s["restorer"] for s in before if s.get("scale", 1) > 1] == []
